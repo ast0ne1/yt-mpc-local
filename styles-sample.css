@@ -1,0 +1,195 @@
+/* --- MPC Sample skin --- */
+html[data-theme="sample"]{
+  color-scheme:light;
+  --chassis-bg:#cfcfcf;
+  --chassis-bezel:#e4e4e4;
+  --chassis-bezel-edge:#8e8e8e;
+  --chassis-highlight:rgba(255,255,255,.7);
+  --chassis-text:#1a1a1b;
+  --chassis-muted:#5a5a5c;
+  --screen-bg:#0a0a0b;
+  --screen-border:#000;
+  --panel-bg:#b7b7b8;
+  --panel-border:#7a7a7c;
+  --accent:#b31b1b;
+  --accent-strong:#9a1515;
+  --led-off:rgba(0,0,0,.16);
+  --danger:#b31b1b;
+  --role-mode:#e57c35;
+  --role-data:#3a9ad9;
+  --role-edit:#4a4a4c;
+  --pad-color-0:#3a9ad9;
+  --pad-color-1:#3a9ad9;
+  --pad-color-2:#3a9ad9;
+  --pad-color-3:#3a9ad9;
+  --lcd-bg:#050506;
+  --lcd-ink:#d4af37;
+  --lcd-dim:rgba(212,175,55,.45);
+  --lcd-glow:rgba(58,154,217,.35);
+  --pad-surface:#3a3a3c;
+  --pad-text:#f2f2f2;
+  --pad-text-dim:rgba(242,242,242,.55);
+}
+
+html[data-theme="sample"] .chassis{
+  /* Black header is painted on .chassis-top so its height tracks the controls
+     (the old fixed 78px band left empty space / mismatched the row). */
+  padding-top:0;
+  background:
+    linear-gradient(180deg,transparent calc(100% - 42px),#2a2a2c calc(100% - 42px)),
+    linear-gradient(180deg,#d8d8d8,#c6c6c6 55%,#bdbdbd);
+  border-color:#6f6f71;
+  box-shadow:
+    inset 0 1px #ffffffcc,
+    inset 0 -1px #00000033,
+    0 18px 40px #00000055;
+}
+
+html[data-theme="sample"] .chassis-top{
+  background:#111113;
+  border-bottom:1px solid #000;
+  align-items:center;
+  gap:14px;
+  margin:0 calc(-1 * clamp(12px,1.4vw,18px)) 12px;
+  padding:10px clamp(12px,1.4vw,18px);
+  border-radius:21px 21px 0 0;
+}
+
+html[data-theme="sample"] .url-form label{
+  margin-bottom:4px;
+  color:#9a9a9c;
+}
+
+html[data-theme="sample"] .brand-mark{color:#e23b2e;text-shadow:0 1px 0 #00000088}
+html[data-theme="sample"] .brand-sub{color:#c9c9cb}
+
+html[data-theme="sample"] .status-panel,
+html[data-theme="sample"] .url-form input,
+html[data-theme="sample"] .timestamp-jog,
+html[data-theme="sample"] #timestamp-input,
+html[data-theme="sample"] #pad-name-input,
+html[data-theme="sample"] select{
+  background:#050506;
+  border-color:#000;
+  color:var(--lcd-ink);
+  box-shadow:inset 0 0 0 1px #1c1c1e, inset 0 2px 10px #000000aa;
+}
+
+html[data-theme="sample"] button:not(.seq-cell,.seq-row-label,.playlist-item,.playlist-edge){
+  background:linear-gradient(180deg,#efefef,#c8c8c8 55%,#a8a8a8);
+  color:#1f1f21;
+  border-color:#6d6d6f;
+  box-shadow:inset 0 1px #ffffffd9,0 1px 2px #00000055;
+}
+
+html[data-theme="sample"] .theme-btn[aria-checked=true],
+html[data-theme="sample"] .utility-row button[aria-pressed=true],
+html[data-theme="sample"] #seq-play-btn[aria-pressed=true],
+html[data-theme="sample"] #seq-record-btn[aria-pressed=true]{
+  color:#fff;
+  border-color:#111;
+  background:linear-gradient(180deg,#3a9ad9,#2477ad);
+  box-shadow:inset 0 1px #ffffff66,0 0 0 1px #1a5f8a,0 0 10px #3a9ad966;
+}
+
+html[data-theme="sample"] .ctrl-group[data-role=mode] button{
+  border-color:#9a4d1f;
+}
+html[data-theme="sample"] .ctrl-group[data-role=mode] button[aria-pressed=true]{
+  background:linear-gradient(180deg,#f0a15a,#e57c35);
+  box-shadow:inset 0 1px #ffffff88,0 0 0 1px #9a4d1f,0 0 10px #e57c3588;
+}
+html[data-theme="sample"] .ctrl-group[data-role=data] button[aria-pressed=true],
+html[data-theme="sample"] .ctrl-group[data-role=data] .theme-btn[aria-checked=true]{
+  background:linear-gradient(180deg,#5eb4e8,#3a9ad9);
+}
+
+html[data-theme="sample"] .pad{
+  background:
+    linear-gradient(160deg,#4a4a4c,#2f2f31 60%,#262628);
+  border:2px solid #2f7fb8;
+  color:var(--pad-text);
+  box-shadow:
+    inset 0 1px #ffffff22,
+    inset 0 -3px #00000088,
+    0 0 0 1px #0d3a55,
+    0 4px 10px #00000066;
+  border-radius:10px;
+}
+html[data-theme="sample"] .pad .pad-key{
+  color:#9fd6f5;
+  border-color:#2f7fb8;
+}
+html[data-theme="sample"] .pad .pad-time{color:#f0f0f0}
+html[data-theme="sample"] .pad.is-selected{
+  border-color:#f0d56a;
+  box-shadow:
+    inset 0 1px #ffffff33,
+    inset 0 -3px #00000088,
+    0 0 0 2px #f0d56a,
+    0 0 14px #f0d56a88,
+    0 4px 12px #00000077;
+}
+html[data-theme="sample"] .pad.is-active{
+  border-color:#7dff9a;
+  box-shadow:
+    inset 0 1px #ffffff44,
+    0 0 0 2px #4caf50,
+    0 0 16px #4caf5088;
+}
+html[data-theme="sample"] .pad:after{opacity:.35}
+html[data-theme="sample"] .pad.is-selected:after{opacity:.75}
+html[data-theme="sample"] .pad.is-active:after{opacity:1}
+
+html[data-theme="sample"] .playlist-badge{
+  color:var(--chassis-muted);
+  background:transparent;
+  border:0;
+}
+html[data-theme="sample"] .playlist-edge{
+  background:transparent;
+  color:var(--chassis-muted);
+}
+html[data-theme="sample"] .playlist-drawer{
+  color-scheme:dark;
+  background:#1c1c1e;
+  border-color:#000;
+  border-right-color:#000;
+  color:#eee;
+  box-shadow:-8px 0 24px #00000066;
+}
+html[data-theme="sample"] .playlist-drawer-header{
+  color:#9a9a9c;
+  border-bottom-color:#2e2e30;
+}
+html[data-theme="sample"] .playlist-list{
+  scrollbar-color:#5c5c60 #121214;
+}
+html[data-theme="sample"] .playlist-list::-webkit-scrollbar-track{background:#121214}
+html[data-theme="sample"] .playlist-list::-webkit-scrollbar-thumb{background:#5c5c60}
+html[data-theme="sample"] .playlist-list::-webkit-scrollbar-thumb:hover{background:#7a7a7e}
+html[data-theme="sample"] .playlist-item{
+  color:#eee;
+}
+html[data-theme="sample"] .playlist-item:hover,
+html[data-theme="sample"] .playlist-item:focus-visible{
+  border-color:#3a3a3c;
+  background:#2a2a2c;
+}
+html[data-theme="sample"] .playlist-item.is-active{
+  border-color:#3a9ad9;
+  background:#243642;
+}
+html[data-theme="sample"] .playlist-item-num,
+html[data-theme="sample"] .playlist-item-meta,
+html[data-theme="sample"] .playlist-empty{
+  color:#8a8a8c;
+}
+
+@media(max-width:640px){
+  html[data-theme="sample"] .chassis-top{
+    margin:0 -7px 8px;
+    padding:8px 7px;
+    border-radius:9px 9px 0 0;
+  }
+}

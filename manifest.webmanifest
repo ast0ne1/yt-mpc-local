@@ -1,0 +1,14 @@
+{
+  "name": "YPC",
+  "short_name": "YPC",
+  "description": "MPC-style pad sampler for YouTube videos: 16 pads, slices, and a step sequencer.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090a0a",
+  "theme_color": "#090a0a",
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

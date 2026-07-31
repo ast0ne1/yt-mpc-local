@@ -1,0 +1,13 @@
+{
+  "name": "yt-mpc-local",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial local copy of YPC (ypc2000.fun) for personal use",
+  "scripts": {
+    "start": "serve -l 4173 ."
+  },
+  "devDependencies": {
+    "serve": "^14.2.4"
+  }
+}
