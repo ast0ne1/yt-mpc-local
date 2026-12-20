@@ -1,0 +1,23 @@
+.pad-setup{width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;border:1px solid var(--chassis-bezel-edge);border-radius:14px;background:var(--chassis-bezel);color:var(--chassis-text);box-shadow:0 24px 60px #00000080}
+.pad-setup::backdrop{background:#000000a6}
+.pad-setup [hidden]{display:none !important}
+.pad-setup button{min-height:36px;padding:0 12px;font-size:.8rem}
+.pad-setup button:disabled,.pad-setup select:disabled{opacity:.5;cursor:default}
+.pad-setup select{min-height:36px}
+.pad-setup-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pad-setup-head h2{margin:0;font-family:var(--font-display);font-size:1.4rem;text-transform:uppercase;letter-spacing:.04em}
+.pad-setup-status{min-height:2.8em;margin:10px 0;font-size:.85rem;line-height:1.4;color:var(--chassis-muted)}
+.pad-setup-status.is-error{color:var(--danger);font-weight:600}
+.pad-setup-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.pad-setup-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;border-radius:10px;background:#161616}
+.pad-setup .hw-pad,html[data-theme] .pad-setup .hw-pad{aspect-ratio:1;min-height:0;padding:2px;border:2px solid var(--hw);border-radius:7px;background:color-mix(in srgb,var(--hw) 32%,#161616);color:#fff;box-shadow:none;font-size:.7rem;line-height:1.15;opacity:1}
+.pad-setup-summary{margin:8px 0 0;font-size:.78rem;line-height:1.4;color:var(--chassis-muted)}
+.pad-setup-controls{display:grid;align-content:start;gap:10px}
+.pad-setup-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pad-setup-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--panel-border)}
+.pad-setup-unsaved{flex:1 1 180px;font-size:.78rem;line-height:1.35;color:var(--chassis-muted)}
+.pad-setup-foot #pad-setup-save{margin-left:auto}
+@media(max-width:560px){.pad-setup-main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#pad-setup-btn{display:none}}
+/* Room for the Pad button in short windows */
+@media(min-width:1001px) and (max-height:860px){.utility-row button{padding:0 4px}}

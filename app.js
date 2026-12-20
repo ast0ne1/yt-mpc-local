@@ -22,6 +22,7 @@ import {
 } from "./js/storage.js";
 import { createPool, POOL_SIZE, SCOUT_INDEX } from "./js/pool.js";
 import { createMidi, MIDI_BASE_NOTE } from "./js/midi.js";
+import { createPadSetup } from "./js/pad-setup.js";
 import { defaultSequence } from "./js/sequencer.js";
 import { createPadEditor } from "./js/editor.js";
 import { createSequencerUi } from "./js/seq-ui.js";
@@ -166,6 +167,7 @@ function boot() {
   seqUi.bindEvents();
   kitIo.bindEvents();
   playlistUi.bindEvents();
+  createPadSetup({ getPads: () => state.pads }).bindEvents();
   updateSliceReadout();
   waitForYouTubeApi();
   syncPlaylistChrome();
