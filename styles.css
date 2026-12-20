@@ -192,6 +192,9 @@ html[data-theme="2000xl"] .playlist-list::-webkit-scrollbar-thumb:hover{backgrou
 }
 .pad.is-foreign-track{outline:1px dashed color-mix(in srgb,var(--role-data) 55%,transparent);outline-offset:-3px}
 
+/* Condensed type and wider 0.1s cells keep every nudge label inside its button */
+.nudge-grid{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr) minmax(0,1.5fr) repeat(3,minmax(0,1fr))}
+.nudge-grid button{font-family:var(--font-display);font-size:.82rem;letter-spacing:0;white-space:nowrap}
 /* Split negative / positive fine nudges */
 .nudge-grid button[data-nudge="0.1"]{
   position:relative;
@@ -207,3 +210,10 @@ html[data-theme="2000xl"] .playlist-list::-webkit-scrollbar-thumb:hover{backgrou
   background:color-mix(in srgb,var(--panel-border) 70%,var(--chassis-muted));
   pointer-events:none;
 }
+@media(max-width:1000px){
+  .nudge-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .nudge-grid button[data-nudge="0.1"]{margin-left:0}
+  .nudge-grid button[data-nudge="0.1"]::before{display:none}
+}
+@media(max-width:700px){.nudge-grid button{font-size:.72rem}}
+@media(min-width:641px) and (max-width:1000px){.utility-row{flex-wrap:wrap}}

@@ -38,6 +38,7 @@
 
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./styles-sample.css" />
+    <link rel="stylesheet" href="./styles-pad-setup.css" />
   </head>
   <body>
     <noscript>YPC is an interactive instrument and needs JavaScript to run.</noscript>
@@ -236,6 +237,7 @@
                 <div class="group-buttons">
                   <button id="seq-btn" type="button" aria-pressed="false">Seq</button>
                   <button id="midi-btn" type="button" aria-pressed="false">MIDI</button>
+                  <button id="pad-setup-btn" type="button" aria-haspopup="dialog" title="Set up an SMC-PAD Pocket">Pad</button>
                 </div>
               </div>
 
@@ -310,6 +312,48 @@
         </section>
       </main>
     </div>
+
+    <dialog id="pad-setup-dialog" class="pad-setup" aria-labelledby="pad-setup-title">
+      <div class="pad-setup-head">
+        <h2 id="pad-setup-title">Pad setup</h2>
+        <button id="pad-setup-close" type="button">Close</button>
+      </div>
+      <p id="pad-setup-status" class="pad-setup-status" role="status" aria-live="polite">Plug in an SMC-PAD Pocket by USB.</p>
+      <button id="pad-setup-connect" type="button">Connect</button>
+      <div id="pad-setup-body" hidden>
+        <div class="pad-setup-main">
+          <div>
+            <div id="pad-setup-grid" class="pad-setup-grid"></div>
+            <p id="pad-setup-summary" class="pad-setup-summary"></p>
+          </div>
+          <div class="pad-setup-controls">
+            <div class="pad-setup-pair">
+              <div><label class="field-label" for="pad-setup-preset">Preset</label><select id="pad-setup-preset"></select></div>
+              <div><label class="field-label" for="pad-setup-bank">Bank</label><select id="pad-setup-bank"></select></div>
+            </div>
+            <button id="pad-setup-show" type="button">Show this bank on the pad</button>
+            <div>
+              <label class="field-label" for="pad-setup-layout">Layout</label>
+              <select id="pad-setup-layout">
+                <option value="screen" selected>Match the screen</option>
+                <option value="mpc">Pad 1 at bottom left</option>
+              </select>
+            </div>
+            <button id="pad-setup-setup" type="button">Set up this bank for yt-mpc</button>
+            <button id="pad-setup-colors" type="button">Match colours only</button>
+            <button id="pad-setup-revert" type="button">Undo changes</button>
+            <button id="pad-setup-refresh" type="button">Read pad again</button>
+          </div>
+        </div>
+        <div class="pad-setup-foot">
+          <button id="pad-setup-backup" type="button">Back up</button>
+          <button id="pad-setup-restore" type="button">Restore</button>
+          <input id="pad-setup-file" type="file" accept=".bin,.spp" hidden />
+          <span id="pad-setup-unsaved" class="pad-setup-unsaved" hidden>Changes are temporary until you save.</span>
+          <button id="pad-setup-save" type="button">Save to pad</button>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Touch devices get a dismissable heads-up: the instrument is tuned
          for desktop; app.js shows it once until dismissed. -->
