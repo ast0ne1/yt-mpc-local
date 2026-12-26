@@ -24,6 +24,8 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
   let original = null;
   let unsaved = false;
   // Live lights: shown on the pad only, never in `presets`, so they can't end up in a backup or a save.
+  let playing = new Map();
+  const flashes = new Map();
   let wanted = new Map();
   const lit = new Map();
   let lighting = false;
@@ -98,13 +100,40 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
     if (!info?.writable) return;
     const preset = runtime[ACTIVE_PRESET_OFFSET];
     const bank = presets[bankOffset(preset)];
-    wanted = new Map([...pads].map(([pad, rgb]) => [padOffset(preset, bank, pad) + 5, rgb]));
+    playing = new Map([...pads].map(([pad, rgb]) => [padOffset(preset, bank, pad) + 5, rgb]));
+    updateWanted();
+  }
+
+  function updateWanted() {
+    wanted = new Map([...playing, ...flashes]);
     syncLights();
+  }
+
+  function clearLights() {
+    playing = new Map();
+    flashes.clear();
+    wanted = new Map();
+  }
+
+  /** Lights one pad briefly, whatever else is going on. */
+  async function flash(preset, bank, pad, rgb, ms = 500) {
+    if (!info?.writable) return;
+    const at = padOffset(preset, bank, pad) + 5;
+    const mine = [...rgb];
+    flashes.set(at, mine);
+    updateWanted();
+    await queue;
+    await new Promise((done) => { setTimeout(done, ms); });
+    // A newer flash of the same pad ends by itself.
+    if (flashes.get(at) !== mine) return;
+    flashes.delete(at);
+    updateWanted();
+    await queue;
   }
 
   /** For when the page closes: there's no time to wait for answers. */
   function dropLights() {
-    wanted = new Map();
+    clearLights();
     if (!output || !presets) return;
     for (const at of lit.keys()) output.send(lightMessage(at, presets.slice(at, at + 3)));
     lit.clear();
@@ -180,7 +209,7 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
     inputs = [];
     output = null;
     info = null;
-    wanted = new Map();
+    clearLights();
     lit.clear();
     pending?.reject(new Error("The pad was disconnected"));
   }
@@ -223,7 +252,6 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
       disconnect();
       throw new Error(`Found ${identity}, but only the SMC-PAD Pocket is supported.`);
     }
-    info = { identity, firmware, writable: firmware === TESTED_FIRMWARE };
     const connected = output;
     access.onstatechange = ({ port }) => {
       if (port.id !== connected.id || port.state !== "disconnected") return;
@@ -236,6 +264,8 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
       disconnect();
       throw error;
     }
+    // Only connected once its settings are known: everything that checks `info` goes on to use them.
+    info = { identity, firmware, writable: firmware === TESTED_FIRMWARE };
     return info;
   }
 
@@ -276,20 +306,7 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
       await activate(preset, bank);
     }),
 
-    /** Light one pad white briefly. The stored colour always goes back. */
-    flash: (preset, bank, pad, ms = 500) => exclusive(async () => {
-      const at = padOffset(preset, bank, pad) + 5;
-      const before = presets.slice(at, at + 3);
-      const wasUnsaved = unsaved;
-      const white = before.every((v) => v > 200) ? [250, 0, 0] : [250, 250, 250];
-      try {
-        await write(REG_PRESETS, at, white);
-        await new Promise((done) => { setTimeout(done, ms); });
-      } finally {
-        await write(REG_PRESETS, at, before);
-      }
-      unsaved = wasUnsaved;
-    }),
+    flash,
 
     /** A full backup replaces all presets; a single .spp goes into `preset`. */
     restore: (data, preset) => exclusive(async () => {

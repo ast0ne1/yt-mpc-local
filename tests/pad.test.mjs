@@ -91,7 +91,7 @@ test("setup changes only the chosen bank, then revert restores it exactly", need
 
 test("flash restores the colour and does not mark changes", needsBackup, async () => {
   const { pad, device } = await connected();
-  await device.flash(0, 2, 4, 1);
+  await device.flash(0, 2, 4, [250, 250, 250], 1);
   assert.equal(hex(pad.presets), hex(backup));
   assert.equal(pad.writes.length, 2);
   assert.ok(!device.unsaved);
@@ -177,4 +177,37 @@ test("quick light changes end on the latest one", needsBackup, async () => {
   await new Promise((done) => { setTimeout(done, 100); });
   assert.deepEqual(pad.presets, before);
   assert.ok(pad.writes.length < 10);
+});
+
+test("the pad only counts as connected once its settings are read", needsBackup, async () => {
+  const pad = createFakePad(backup, { delay: 2 });
+  Object.defineProperty(globalThis, "navigator", { value: pad, configurable: true });
+  const device = createPadDevice({ timeout: 60, probeTimeout: 30 });
+  const connecting = device.connect();
+  let early = 0;
+  const timer = setInterval(() => { if (device.info && !device.presets) early += 1; device.setLights(new Map([[0, [250, 0, 0]]])); }, 1);
+  await connecting;
+  clearInterval(timer);
+  assert.equal(early, 0);
+  assert.equal(device.info.writable, true);
+});
+
+test("a flash doesn't hold up the lights of playing pads", needsBackup, async () => {
+  const { pad, device } = await connected();
+  const before = pad.presets.slice();
+  const flashing = device.flash(0, 2, 4, [250, 250, 250], 60);
+  device.setLights(new Map([[7, [250, 250, 250]]]));
+  await new Promise((done) => { setTimeout(done, 25); });
+  assert.deepEqual([...P.readPad(pad.presets, 0, 2, 7).rgb], [250, 250, 250]);
+  assert.deepEqual([...P.readPad(pad.presets, 0, 2, 4).rgb], [250, 250, 250]);
+  device.setLights(new Map());
+  await flashing;
+  assert.deepEqual(pad.presets, before);
+});
+
+test("lights stand out from the pad's own colour", () => {
+  assert.deepEqual(P.contrastColor([250, 0, 0]), [250, 250, 250]);
+  assert.deepEqual(P.contrastColor([250, 250, 0]), [0, 0, 250]);
+  assert.deepEqual(P.contrastColor([0, 250, 250]), [250, 0, 0]);
+  assert.notDeepEqual(P.contrastColor([250, 250, 250]), [250, 250, 250]);
 });

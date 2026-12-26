@@ -149,3 +149,11 @@ export function ledColor(hex) {
   const peak = Math.max(...rgb) - floor;
   return peak > 0 ? rgb.map((v) => Math.round(((v - floor) / peak) * 250)) : [0, 0, 0];
 }
+
+/** A light that stands out from a pad's own colour: white, or red or blue on bright pads. */
+export function contrastColor(rgb) {
+  const distance = (other) => Math.hypot(...rgb.map((v, i) => v - other[i]));
+  const white = [250, 250, 250];
+  if (distance(white) >= 300) return white;
+  return [[250, 0, 0], [0, 0, 250]].sort((a, b) => distance(b) - distance(a))[0];
+}
