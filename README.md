@@ -9,6 +9,7 @@ This project started from the public YPC client and has grown into a self-contai
 - **Playlists** — paste a playlist URL (`list=…`), open the left-edge drawer, and switch tracks while keeping per-track pad banks.
 - **Pad Lock** — lock a pad to the current track so it survives playlist changes, Load, Randomize, and Reset. Locked pads play their bound video and work in the sequencer for cross-track kits.
 - **Pad setup** — configure an M-VAVE SMC-PAD Pocket from the app: matching notes and LED colours, backup, and restore.
+- **Record an input** — record an M-VAVE FM-1 (or any audio input) and chop it onto the pads, mixed with YouTube pads if you like.
 - **Sample skin** — third theme alongside Live and 2000XL.
 - **Background title enricher** — playlist track titles fill in without visiting every song (cue-only scout player; no API key).
 - **Local-only** — analytics disabled; state stays in the browser’s `localStorage`.
@@ -49,7 +50,20 @@ Connect the pad by USB, close MidiSuite, then click **Pad** next to **MIDI** (Ch
 - **Back up** downloads all four presets. **Restore** accepts that file, or a single `.spp` preset.
 - Only firmware 004 can be changed. Other versions are read-only.
 
-Run the tests with `node --test tests/`. Most need a local pad backup at `smc-pad-backup-2026-12-18/presets-all.bin`, which is not in the repo; they are skipped without it.
+Run the tests with `node --test`. Most need a local pad backup at `smc-pad-backup-2026-12-18/presets-all.bin`, which is not in the repo; they are skipped without it.
+
+## Recording an FM-1
+
+Connect the FM-1 by USB, then click **Input** next to **Pad** (Chrome or Edge). The browser asks for the microphone, because that's how it sees audio inputs. Windows may call the FM-1 "Line (Felucca)".
+
+1. Stop the FM-1. Set **Length** and **BPM** to match its loop.
+2. Press **Record**, then press play on the FM-1. Recording starts on the first sound and stops by itself after the chosen bars.
+3. Press **Chop onto pads**: all 16, the top 8 or the bottom 8. The other pads keep playing YouTube.
+4. Click a chop on the waveform to play it, and drag its edges to adjust it. The left and right arrow keys move the start of the selected chop.
+
+- **Pad rate** changes the pitch of a recording, as on a hardware sampler. **Pad slice** shortens it; *Global* plays the whole chop.
+- Recordings stay in this browser and come back after a reload. Clearing the site's data deletes them, and share links and exports don't include them, so use **Download WAV** to keep one.
+- Recorded pads lie on top of the YouTube bank. **Give this pad back to YouTube** brings the old pad back.
 
 ## Credit
 

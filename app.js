@@ -31,6 +31,8 @@ import { track, trackOnce, installErrorTracking } from "./js/analytics.js";
 import { DEMO_KIT_HASH } from "./js/demo.js";
 import { createPlaylistUi } from "./js/playlist-ui.js";
 import { createPlaylistEnricher } from "./js/playlist-enrich.js";
+import { createSampler } from "./js/sampler.js";
+import { createSamplerUi } from "./js/sampler-ui.js";
 
 const THEMES = ["2000xl", "modern", "sample"];
 const DEFAULT_VIDEO = "UYIAfiVGluk";
@@ -83,6 +85,14 @@ const pool = createPool({
   onSlotCleared: refreshPadActive,
 });
 
+// Recorded pads sit on top of the YouTube bank, which stays untouched underneath.
+const sampler = createSampler({
+  onChange: onSamplerChange,
+  onActive: () => refreshPadActive(),
+  onError: setStatus,
+});
+let samplerUi = null;
+
 const midi = createMidi({ onNote: onMidiNote, onStatus: setStatus });
 
 window.onYouTubeIframeAPIReady = () => {
@@ -118,7 +128,7 @@ function boot() {
   seqUi = createSequencerUi({
     els,
     getPads: () => state.pads,
-    isReady: () => state.playerReady && !!state.videoId,
+    isReady: () => (state.playerReady && !!state.videoId) || sampler.any(),
     triggerPad,
     selectPad,
     setStatus,
@@ -168,6 +178,17 @@ function boot() {
   kitIo.bindEvents();
   playlistUi.bindEvents();
   createPadSetup({ getPads: () => state.pads }).bindEvents();
+  samplerUi = createSamplerUi({
+    sampler,
+    getPads: () => state.pads,
+    getSelected: () => state.selectedPad,
+    onPick: (index) => {
+      triggerPad(index);
+      selectPad(index);
+    },
+  });
+  samplerUi.bindEvents();
+  sampler.restore().catch(() => setStatus("Couldn't load your recordings from this browser"));
   updateSliceReadout();
   waitForYouTubeApi();
   syncPlaylistChrome();
@@ -336,6 +357,9 @@ function bindGlobalEvents() {
   els.sliceLength.addEventListener("input", updateSliceReadout);
   document.addEventListener("keydown", onKeyDown);
   window.addEventListener("pagehide", flushSavePads);
+  window.addEventListener("pagehide", () => sampler.flush());
+  document.addEventListener("pointerdown", sampler.wake, true);
+  document.addEventListener("keydown", sampler.wake, true);
 }
 
 function clearPlaylistState() {
@@ -856,13 +880,18 @@ function updatePadContent() {
   state.pads.forEach((pad, index) => {
     const row = els.padButtons[index];
     if (!row) return;
-    const stamp = formatTimestamp(pad.timestamp);
+    const chop = sampler.pad(index);
+    const stamp = formatTimestamp(chop ? chop.start : pad.timestamp);
     row.timeEl.textContent = stamp;
+    row.button.classList.toggle("is-sample-pad", Boolean(chop));
     const lockedForeign = pad.locked && pad.videoId && pad.videoId !== state.videoId;
-    row.button.classList.toggle("is-locked-pad", Boolean(pad.locked));
-    row.button.classList.toggle("is-foreign-track", Boolean(lockedForeign));
+    row.button.classList.toggle("is-locked-pad", Boolean(pad.locked) && !chop);
+    row.button.classList.toggle("is-foreign-track", Boolean(lockedForeign) && !chop);
     if (row.trackEl) {
-      if (pad.locked && pad.videoId) {
+      if (chop) {
+        row.trackEl.hidden = false;
+        row.trackEl.textContent = "Rec";
+      } else if (pad.locked && pad.videoId) {
         row.trackEl.hidden = false;
         row.trackEl.textContent = pad.trackTitle
           ? pad.trackTitle.slice(0, 10)
@@ -875,7 +904,7 @@ function updatePadContent() {
     row.button.setAttribute(
       "aria-label",
       `${pad.label}, ${stamp}, key ${pad.keyBinding.toUpperCase()}${
-        pad.locked ? `, locked ${pad.trackTitle || pad.videoId}` : ""
+        chop ? ", recording" : pad.locked ? `, locked ${pad.trackTitle || pad.videoId}` : ""
       }`,
     );
   });
@@ -901,14 +930,32 @@ function selectPad(index) {
   state.selectedPad = index;
   padEditor.update();
   refreshPadActive();
+  syncSampleChrome();
+}
+
+function onSamplerChange() {
+  updatePadContent();
+  syncSampleChrome();
+}
+
+/** The timestamp controls belong to the YouTube pad, so they rest while a recording covers it. */
+function syncSampleChrome() {
+  document.body.classList.toggle("sample-pad-selected", sampler.has(state.selectedPad));
+  samplerUi?.sync();
 }
 
 function isPadActive(index) {
-  return pool.entries.some((slot) => slot?.activePad === index);
+  return sampler.isActive(index) || pool.entries.some((slot) => slot?.activePad === index);
 }
 
 function triggerPad(index, velocity = 1, { fromSequencer = false } = {}) {
   const pad = state.pads[index];
+  if (sampler.has(index)) {
+    if (!fromSequencer) seqUi.recordHit(index);
+    sampler.play(index, velocity, { rate: pad.rate || 1, slice: pad.slice });
+    if (!fromSequencer) setStatus(`${pad.label} fired (recording)`);
+    return;
+  }
   const playId = pad.locked && pad.videoId ? pad.videoId : state.videoId;
   if (!state.playerReady || !playId) {
     setStatus("Load a video first");
@@ -999,6 +1046,12 @@ function onKeyDown(event) {
   if (event.key === " " && seqUi.isVisible()) {
     event.preventDefault();
     seqUi.togglePlay();
+    return;
+  }
+  if (sampler.has(state.selectedPad) && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+    event.preventDefault();
+    const step = (event.shiftKey ? 0.1 : 0.01) * (event.key === "ArrowLeft" ? -1 : 1);
+    sampler.moveEdge(state.selectedPad, "start", sampler.pad(state.selectedPad).start + step);
     return;
   }
   if (event.key === "ArrowLeft") {

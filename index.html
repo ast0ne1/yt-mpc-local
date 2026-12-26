@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./styles-sample.css" />
     <link rel="stylesheet" href="./styles-pad-setup.css" />
+    <link rel="stylesheet" href="./styles-sampler.css" />
   </head>
   <body>
     <noscript>YPC is an interactive instrument and needs JavaScript to run.</noscript>
@@ -238,6 +239,7 @@
                   <button id="seq-btn" type="button" aria-pressed="false">Seq</button>
                   <button id="midi-btn" type="button" aria-pressed="false">MIDI</button>
                   <button id="pad-setup-btn" type="button" aria-haspopup="dialog" title="Set up an SMC-PAD Pocket">Pad</button>
+                  <button id="sampler-btn" type="button" aria-haspopup="dialog" title="Record an FM-1 or another input onto the pads">Input</button>
                 </div>
               </div>
 
@@ -351,6 +353,71 @@
           <input id="pad-setup-file" type="file" accept=".bin,.spp" hidden />
           <span id="pad-setup-unsaved" class="pad-setup-unsaved" hidden>Changes are temporary until you save.</span>
           <button id="pad-setup-save" type="button">Save to pad</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="sampler-dialog" class="pad-setup sampler" aria-labelledby="sampler-title">
+      <div class="pad-setup-head">
+        <h2 id="sampler-title">Record an input</h2>
+        <button id="sampler-close" type="button">Close</button>
+      </div>
+      <p id="sampler-status" class="pad-setup-status" role="status" aria-live="polite">Plug in the FM-1 by USB, then connect.</p>
+      <button id="sampler-connect" type="button">Connect</button>
+
+      <div id="sampler-input" hidden>
+        <div class="sampler-row">
+          <div class="sampler-grow">
+            <label class="field-label" for="sampler-device">Input</label>
+            <select id="sampler-device"></select>
+          </div>
+          <div class="sampler-grow">
+            <span class="field-label">Level</span>
+            <meter id="sampler-level" min="0" max="1" high="0.97" optimum="0.5" value="0" aria-label="Input level"></meter>
+          </div>
+        </div>
+        <div class="sampler-row">
+          <div>
+            <label class="field-label" for="sampler-length">Length</label>
+            <select id="sampler-length">
+              <option value="1">1 bar</option>
+              <option value="2" selected>2 bars</option>
+              <option value="4">4 bars</option>
+              <option value="0">Until I stop</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="sampler-bpm">BPM</label>
+            <input id="sampler-bpm" type="number" min="40" max="240" step="1" value="96" inputmode="numeric" />
+          </div>
+          <label class="sampler-check"><input id="sampler-wait" type="checkbox" checked /> Start on the first sound</label>
+          <button id="sampler-record" type="button">Record</button>
+        </div>
+      </div>
+
+      <div id="sampler-take" hidden>
+        <canvas id="sampler-wave" class="sampler-wave" aria-label="Recording. Click a chop to play it; drag its edges to move them."></canvas>
+        <div class="sampler-row">
+          <div>
+            <label class="field-label" for="sampler-range">Pads</label>
+            <select id="sampler-range">
+              <option value="all">All 16</option>
+              <option value="top">Top 8</option>
+              <option value="bottom">Bottom 8</option>
+            </select>
+          </div>
+          <button id="sampler-chop" type="button">Chop onto pads</button>
+          <button id="sampler-wav" type="button">Download WAV</button>
+          <label class="sampler-check"><input id="sampler-choke" type="checkbox" checked /> A new hit cuts the last one</label>
+        </div>
+        <div id="sampler-edit" class="sampler-row">
+          <strong id="sampler-pad" class="sampler-pad"></strong>
+          <span class="sampler-nudge">Start <button type="button" data-edge="start" data-ms="-10">-10 ms</button><button type="button" data-edge="start" data-ms="10">+10 ms</button></span>
+          <span class="sampler-nudge">End <button type="button" data-edge="end" data-ms="-10">-10 ms</button><button type="button" data-edge="end" data-ms="10">+10 ms</button></span>
+        </div>
+        <div class="pad-setup-foot">
+          <button id="sampler-clear-pad" type="button">Give this pad back to YouTube</button>
+          <button id="sampler-clear-all" type="button">Give all pads back</button>
         </div>
       </div>
     </dialog>
