@@ -21,9 +21,13 @@ import {
   clearLegacyMultiKeys,
   loadCuts,
   saveCuts,
+  loadPadFlip,
+  savePadFlip,
+  loadPadLights,
+  savePadLights,
 } from "./js/storage.js";
 import { createPool, POOL_SIZE, SCOUT_INDEX } from "./js/pool.js";
-import { createMidi, MIDI_BASE_NOTE } from "./js/midi.js";
+import { createMidi, padForNote } from "./js/midi.js";
 import { createPadSetup } from "./js/pad-setup.js";
 import { defaultSequence } from "./js/sequencer.js";
 import { createPadEditor } from "./js/editor.js";
@@ -102,7 +106,16 @@ const sampler = createSampler({
 });
 let samplerUi = null;
 
-const midi = createMidi({ onNote: onMidiNote, onStatus: setStatus });
+let padSetup = null;
+const midi = createMidi({
+  onNote: onMidiNote,
+  onStatus: setStatus,
+  onTakenOver: () => {
+    state.midiEnabled = false;
+    els.midiBtn.setAttribute("aria-pressed", "false");
+    padSetup?.updateLights();
+  },
+});
 
 window.onYouTubeIframeAPIReady = () => {
   if (!pool.entries.length) {
@@ -186,7 +199,16 @@ function boot() {
   seqUi.bindEvents();
   kitIo.bindEvents();
   playlistUi.bindEvents();
-  createPadSetup({ getPads: () => state.pads }).bindEvents();
+  padSetup = createPadSetup({
+    getPads: () => state.pads,
+    getFlip: loadPadFlip,
+    setFlip: savePadFlip,
+    getLights: loadPadLights,
+    setLights: savePadLights,
+    // Another tab may be using the pad when MIDI is off here, so leave its lights alone.
+    getPlaying: () => (state.midiEnabled ? state.pads.map((_, i) => i).filter(isPadActive) : []),
+  });
+  padSetup.bindEvents();
   samplerUi = createSamplerUi({
     sampler,
     getPads: () => state.pads,
@@ -204,6 +226,7 @@ function boot() {
     snapshotForUndo,
     savePads: scheduleSavePads,
     setPadLoop,
+    silencePad,
     refreshPads: () => {
       updatePadContent();
       padEditor.update();
@@ -618,6 +641,10 @@ function onPlayerStateChange(index, event) {
     playlistEnricher?.onScoutState(event.data);
     return;
   }
+  if (event.data === YT.PlayerState.PLAYING && performance.now() < pool.entries[index].silencedUntil) {
+    pool.entries[index].player.pauseVideo();
+    return;
+  }
   if (index === 0) cutsUi?.onPlayerState(event.data);
   if (event.data === YT.PlayerState.PLAYING) armSliceAfterPlay(pool.entries[index]);
   if (index === 0 && (event.data === YT.PlayerState.PLAYING || event.data === YT.PlayerState.CUED)) {
@@ -891,16 +918,20 @@ async function toggleMidi() {
     midi.disable();
     state.midiEnabled = false;
     els.midiBtn.setAttribute("aria-pressed", "false");
+    padSetup?.updateLights();
     return;
   }
   state.midiEnabled = await midi.enable();
   els.midiBtn.setAttribute("aria-pressed", String(state.midiEnabled));
-  if (state.midiEnabled) track("midi-enabled");
+  if (state.midiEnabled) {
+    track("midi-enabled");
+    padSetup?.connectForLights();
+  }
 }
 
-function onMidiNote(note, velocity) {
-  const pad = note - MIDI_BASE_NOTE;
-  if (pad < 0 || pad >= PAD_COUNT) return;
+function onMidiNote(note, velocity, port) {
+  const pad = padForNote(note, port, loadPadFlip());
+  if (pad < 0) return;
   triggerPad(pad, velocity);
   selectPad(pad);
 }
@@ -980,6 +1011,7 @@ function refreshPadActive() {
     button.classList.toggle("is-selected", index === state.selectedPad);
     button.classList.toggle("is-active", isPadActive(index));
   });
+  padSetup?.updateLights();
 }
 
 function renderPads() {
@@ -1023,6 +1055,8 @@ function triggerPad(index, velocity = 1, { fromSequencer = false } = {}) {
     setStatus(`${pad.label} loop stopped`);
     return;
   }
+  if (!fromSequencer) cutsUi?.padPlayed();
+  silencePad(index);
   if (sampler.has(index)) {
     if (!fromSequencer) seqUi.recordHit(index);
     sampler.play(index, velocity, { rate: pad.rate || 1, slice: pad.slice, loop });
@@ -1043,6 +1077,8 @@ function triggerPad(index, velocity = 1, { fromSequencer = false } = {}) {
   clearTimeout(slot.sliceTimer);
   clearTimeout(slot.flashTimer);
   slot.activePad = index;
+  slot.lastPad = index;
+  slot.silencedUntil = 0;
   slot.lastUsedAt = performance.now();
   slot.player.setPlaybackRate?.(pad.rate || 1);
   slot.player.setVolume?.(Math.round(Math.min(1, Math.max(0, velocity)) * 100));
@@ -1110,6 +1146,19 @@ function endSlice(slot) {
   }
   slot.player.pauseVideo();
   pool.clearSlotActive(slot);
+}
+
+/** Stops what a pad is still playing on YouTube, so a new hit replaces it instead of adding to it. */
+function silencePad(index) {
+  pool.entries.forEach((slot) => {
+    if (!slot || slot.lastPad !== index) return;
+    slot.lastPad = null;
+    // Paused or ended already. Any other state may be about to start, which is caught when it does.
+    if ([0, 2].includes(slot.player?.getPlayerState?.())) return;
+    slot.silencedUntil = performance.now() + 1500;
+    slot.player.pauseVideo();
+    pool.clearSlotActive(slot);
+  });
 }
 
 /** Stops a pad that's looping. Returns true if it was. */

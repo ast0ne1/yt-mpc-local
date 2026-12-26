@@ -109,6 +109,7 @@ function createPadEditor({ state, els, setStatus, savePads, updatePadContent, sn
       const text = trackLabelText(e);
       els.padTrackLabel.hidden = !text;
       els.padTrackLabel.textContent = text;
+      els.padTrackLabel.title = text;
     }
     syncLockButton(e);
     els.padLoopBtn.setAttribute("aria-pressed", String(Boolean(e.loop)));

@@ -233,3 +233,9 @@ html[data-theme="2000xl"] .playlist-list::-webkit-scrollbar-thumb:hover{backgrou
   .utility-row .ctrl-group[data-role=edit]{margin-left:auto}
 }
 @container (max-width:340px){.utility-row{flex-wrap:wrap;row-gap:6px}}
+
+/* A locked pad shows its track title. A long one is cut short instead of widening the left side over the pads. */
+.mpc-left,.chassis-body{grid-template-columns:minmax(0,1fr)}
+.editor-header > div:first-child{flex:1 1 0;min-width:0}
+.editor-actions{flex:none}
+.pad-track-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -22,6 +22,9 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
       ready: false,
       failed: false,
       activePad: null,
+      // The pad this voice played last. It can still sound after activePad is cleared.
+      lastPad: null,
+      silencedUntil: 0,
       pendingSliceMs: null,
       loop: false,
       sliceTimer: null,
@@ -122,7 +125,10 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
   }
 
   function pausePrimary() {
-    if (entries[0]) pauseSlot(entries[0]);
+    if (!entries[0]) return;
+    pauseSlot(entries[0]);
+    entries[0].lastPad = null;
+    entries[0].silencedUntil = 0;
   }
 
   function pauseSecondaries() {

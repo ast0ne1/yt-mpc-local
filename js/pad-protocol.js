@@ -132,8 +132,12 @@ export function validPresets(data) {
  * "screen" lines the two grids up; "mpc" keeps the factory numbering.
  */
 export function screenPadFor(hardwarePad, layout) {
-  if (layout !== "screen") return hardwarePad;
-  return (3 - Math.floor(hardwarePad / 4)) * 4 + (hardwarePad % 4);
+  return layout === "screen" ? flipRows(hardwarePad) : hardwarePad;
+}
+
+/** Swaps the top and bottom rows of a 4x4 grid, columns stay. Doing it twice undoes it. */
+export function flipRows(pad) {
+  return (3 - Math.floor(pad / 4)) * 4 + (pad % 4);
 }
 
 /** Screen colours are muted; LEDs need them purer and at full level. */

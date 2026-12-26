@@ -142,3 +142,39 @@ test("untested firmware is read-only; other models are refused", needsBackup, as
   assert.equal(pad.writes.length + pad.saves, 0);
   await assert.rejects(connected({ identity: "SMC-PAD_010" }), /only the SMC-PAD Pocket/);
 });
+
+test("live lights show on the pad but never reach its settings or a save", needsBackup, async () => {
+  const { pad, device } = await connected();
+  const wait = () => new Promise((done) => { setTimeout(done, 40); });
+  const before = pad.presets.slice();
+  device.setLights(new Map([[2, [250, 250, 250]]]));
+  await wait();
+  assert.equal(pad.writes.length, 1);
+  const at = pad.writes[0].offset;
+  assert.deepEqual([...pad.presets.slice(at, at + 3)], [250, 250, 250]);
+  assert.deepEqual(device.presets, before);
+  assert.equal(device.unsaved, false);
+  assert.equal(device.changed, false);
+
+  // A save must happen with the pad's own colours. The light comes back after it.
+  let atSave = null;
+  Object.defineProperty(pad, "saves", { get: () => 0, set: () => { atSave = pad.presets.slice(); } });
+  await device.save();
+  assert.deepEqual(atSave, before);
+  await wait();
+  assert.deepEqual([...pad.presets.slice(at, at + 3)], [250, 250, 250]);
+
+  device.setLights(new Map());
+  await wait();
+  assert.deepEqual(pad.presets, before);
+});
+
+test("quick light changes end on the latest one", needsBackup, async () => {
+  const { pad, device } = await connected({ delay: 2 });
+  const before = pad.presets.slice();
+  for (let i = 0; i < 40; i += 1) device.setLights(new Map([[i % 16, [250, 250, 250]]]));
+  device.setLights(new Map());
+  await new Promise((done) => { setTimeout(done, 100); });
+  assert.deepEqual(pad.presets, before);
+  assert.ok(pad.writes.length < 10);
+});

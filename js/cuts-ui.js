@@ -10,7 +10,7 @@ const SEEK_SETTLE_MS = 1200;
  * The Chop panel: watch the video, mark cuts, trim them and put them on pads. It drives the
  * on-screen player itself, so pads use the other voices while it's open.
  */
-function createCutsUi({ state, pool, setStatus, snapshotForUndo, savePads, refreshPads, setPadLoop, sampler, globalSlice }) {
+function createCutsUi({ state, pool, setStatus, snapshotForUndo, savePads, refreshPads, setPadLoop, silencePad, sampler, globalSlice }) {
   const isCovered = (index) => sampler.has(index);
   const $ = (name) => document.querySelector(`#cuts-${name}`);
   const el = {};
@@ -88,6 +88,26 @@ function createCutsUi({ state, pool, setStatus, snapshotForUndo, savePads, refre
     if (preview?.loop) player()?.pauseVideo();
     preview = null;
     return running;
+  }
+
+  /** Stops a preview, but not a video that's just being watched. */
+  function stopPreview() {
+    const playing = Boolean(preview);
+    stopLoop();
+    if (playing) holdStill();
+  }
+
+  /** Pause, also when the player is still loading and would start a moment later. */
+  function holdStill() {
+    holdPauseUntil = performance.now() + SEEK_SETTLE_MS;
+    player()?.pauseVideo();
+  }
+
+  /** A pad was hit: only the pad should be heard, so the video on screen waits. */
+  function padPlayed() {
+    if (!open) return;
+    stopPreview();
+    if (isPlaying()) holdStill();
   }
 
   function auditionTarget() {
@@ -250,6 +270,7 @@ function createCutsUi({ state, pool, setStatus, snapshotForUndo, savePads, refre
   }
 
   function place(cut, index) {
+    silencePad(index);
     const pad = state.pads[index];
     const old = pad.length ? { id: nextId++, start: pad.timestamp, length: pad.length, loop: Boolean(pad.loop), open: false } : null;
     Object.assign(pad, { timestamp: cut.start, length: cut.length, loop: Boolean(cut.loop), slice: null, rate: 1 });
@@ -284,6 +305,7 @@ function createCutsUi({ state, pool, setStatus, snapshotForUndo, savePads, refre
       return true;
     }
     snapshotForUndo();
+    stopPreview();
     const swapped = place(cut, index);
     arm(false);
     target = { pad: index };
@@ -574,6 +596,7 @@ function createCutsUi({ state, pool, setStatus, snapshotForUndo, savePads, refre
     bindEvents,
     onKey,
     takePad,
+    padPlayed,
     onPlayerState,
     isOpen: () => open,
     /** A pad was picked: trim that one. */

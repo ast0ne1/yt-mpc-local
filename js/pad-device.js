@@ -23,6 +23,10 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
   let runtime = null;
   let original = null;
   let unsaved = false;
+  // Live lights: shown on the pad only, never in `presets`, so they can't end up in a backup or a save.
+  let wanted = new Map();
+  const lit = new Map();
+  let lighting = false;
 
   function onMessage(event) {
     const message = pending && event.data[0] === 0xf0 ? decode(event.data) : null;
@@ -49,9 +53,61 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
 
   /** Whole operations are queued, so nothing interleaves with a multi-step write. */
   function exclusive(task) {
-    const run = queue.then(task);
+    const run = queue.then(async () => {
+      // The pad must show its real colours while they're being read, changed or saved.
+      await showLights(new Map());
+      return task();
+    });
     queue = run.catch(() => {});
+    queue.then(syncLights);
     return run;
+  }
+
+  const lightMessage = (at, rgb) => writeMessage(REG_PRESETS, at, rgb);
+
+  /** Makes the pad show these lights (offset to RGB) and its own colours everywhere else. */
+  async function showLights(target) {
+    if (!info) return;
+    for (const at of [...lit.keys()]) {
+      if (target.has(at)) continue;
+      await command(lightMessage(at, presets.slice(at, at + 3)));
+      lit.delete(at);
+    }
+    for (const [at, rgb] of target) {
+      if (lit.has(at) && same(lit.get(at), rgb)) continue;
+      lit.set(at, rgb);
+      await command(lightMessage(at, rgb));
+    }
+  }
+
+  /** Catches up with the latest wanted lights, skipping any that changed in the meantime. */
+  function syncLights() {
+    if (lighting || !info?.writable) return;
+    lighting = true;
+    queue = queue.then(async () => {
+      let shown;
+      do {
+        shown = wanted;
+        await showLights(shown);
+      } while (shown !== wanted);
+    }).catch(() => {}).then(() => { lighting = false; });
+  }
+
+  /** `pads` maps hardware pads in the bank on show to RGB. */
+  function setLights(pads) {
+    if (!info?.writable) return;
+    const preset = runtime[ACTIVE_PRESET_OFFSET];
+    const bank = presets[bankOffset(preset)];
+    wanted = new Map([...pads].map(([pad, rgb]) => [padOffset(preset, bank, pad) + 5, rgb]));
+    syncLights();
+  }
+
+  /** For when the page closes: there's no time to wait for answers. */
+  function dropLights() {
+    wanted = new Map();
+    if (!output || !presets) return;
+    for (const at of lit.keys()) output.send(lightMessage(at, presets.slice(at, at + 3)));
+    lit.clear();
   }
 
   async function read(register, offset, count) {
@@ -124,6 +180,8 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
     inputs = [];
     output = null;
     info = null;
+    wanted = new Map();
+    lit.clear();
     pending?.reject(new Error("The pad was disconnected"));
   }
 
@@ -184,6 +242,8 @@ export function createPadDevice({ timeout = 1500, probeTimeout = 600, onDisconne
   return {
     connect: () => exclusive(connect),
     disconnect,
+    setLights,
+    dropLights,
     refresh: () => exclusive(readAll),
     get info() { return info; },
     get presets() { return presets; },

@@ -63,6 +63,9 @@ Select a pad and press **Loop**. Hit the pad to start it, and again to stop it. 
 
 Connect the pad by USB, close MidiSuite, then click **Pad** next to **MIDI** (Chrome or Edge). The browser asks for permission to control MIDI devices.
 
+- **Flip the rows** if hitting the bottom row plays the top row on screen. The pad counts from the bottom left, yt-mpc from the top left. This is saved in the browser, changes nothing on the pad, and leaves other MIDI gear alone.
+- **Light up pads while they play or loop** turns a pad white while it sounds (red if it was already white). These lights are never saved to the pad. MIDI has to be on.
+- **Colour** a single pad by picking a colour and clicking the pad in the dialog, or use **Colour all**.
 - **Set up this bank for yt-mpc** assigns the 16 notes and colours. *Match the screen* puts Pad 1 at the top left, like the on-screen grid.
 - Changes are temporary until **Save to pad**, which stores all four presets.
 - **Back up** downloads all four presets. **Restore** accepts that file, or a single `.spp` preset.

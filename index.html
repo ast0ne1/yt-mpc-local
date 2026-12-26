@@ -389,6 +389,8 @@
         <button id="pad-setup-close" type="button">Close</button>
       </div>
       <p id="pad-setup-status" class="pad-setup-status" role="status" aria-live="polite">Plug in an SMC-PAD Pocket by USB.</p>
+      <label class="pad-setup-flip" for="pad-setup-flip"><input id="pad-setup-flip" type="checkbox" /> Flip the rows, if top and bottom are swapped</label>
+      <label class="pad-setup-flip" for="pad-setup-lights"><input id="pad-setup-lights" type="checkbox" /> Light up pads while they play or loop</label>
       <button id="pad-setup-connect" type="button">Connect</button>
       <div id="pad-setup-body" hidden>
         <div class="pad-setup-main">
@@ -410,6 +412,12 @@
               </select>
             </div>
             <button id="pad-setup-setup" type="button">Set up this bank for yt-mpc</button>
+            <div class="pad-setup-paint">
+              <div><label class="field-label" for="pad-setup-click">On click</label>
+                <select id="pad-setup-click"><option value="flash">Flash</option><option value="paint">Colour</option></select></div>
+              <div><label class="field-label" for="pad-setup-color">Colour</label><input id="pad-setup-color" type="color" value="#ff2d95" /></div>
+              <button id="pad-setup-fill" type="button">Colour all</button>
+            </div>
             <button id="pad-setup-colors" type="button">Match colours only</button>
             <button id="pad-setup-revert" type="button">Undo changes</button>
             <button id="pad-setup-refresh" type="button">Read pad again</button>

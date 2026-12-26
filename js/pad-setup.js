@@ -1,12 +1,12 @@
 import { MIDI_BASE_NOTE } from "./midi.js";
 import { createPadDevice } from "./pad-device.js";
-import { ALL_SIZE, BANKS, PADS, PRESETS, ledColor, readPad, screenPadFor } from "./pad-protocol.js";
+import { ALL_SIZE, BANKS, PADS, PRESETS, flipRows, ledColor, readPad, screenPadFor } from "./pad-protocol.js";
 
 const CONTROL_NAMES = ["", "Repeat", "Rate +", "Rate −", "Swing +", "Swing −", "Bank +", "Bank −", "Latch"];
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The Pad setup dialog: reads, recolours and remaps an SMC-PAD Pocket. */
-export function createPadSetup({ getPads }) {
+export function createPadSetup({ getPads, getFlip, setFlip, getLights, setLights, getPlaying }) {
   const $ = (id) => document.querySelector(`#pad-setup-${id}`);
   const ui = {};
   let device = null;
@@ -21,9 +21,12 @@ export function createPadSetup({ getPads }) {
     ui.status.classList.toggle("is-error", isError);
   }
 
+  // With flipped rows, a note plays the pad in the mirrored row. Works both ways.
+  const flipped = (pad) => (getFlip() ? flipRows(pad) : pad);
+
   /** The LED colour for whichever app pad a hardware pad's note plays. */
   function colorForNote(note) {
-    const pad = getPads()[note - MIDI_BASE_NOTE];
+    const pad = getPads()[flipped(note - MIDI_BASE_NOTE)];
     if (!pad) return null;
     return ledColor(getComputedStyle(document.documentElement).getPropertyValue(`--pad-color-${pad.colorIndex}`));
   }
@@ -32,9 +35,44 @@ export function createPadSetup({ getPads }) {
   const playsApp = (cell) =>
     cell.type === 0 && !cell.control && cell.number >= MIDI_BASE_NOTE && cell.number < MIDI_BASE_NOTE + PADS;
 
+  const WHITE = [250, 250, 250];
+
+  /** Lights the pads that are playing, if that's switched on. */
+  function updateLights() {
+    if (!device?.info) return;
+    const playing = getLights() ? new Set(getPlaying()) : new Set();
+    const lights = new Map();
+    if (playing.size) {
+      const active = device.activePreset;
+      for (let pad = 0; pad < PADS; pad += 1) {
+        const cell = readPad(device.presets, active, device.activeBank(active), pad);
+        if (!playsApp(cell) || !playing.has(flipped(cell.number - MIDI_BASE_NOTE))) continue;
+        // A pad that's already white turns red, or nothing would seem to happen.
+        lights.set(pad, cell.rgb.every((v) => v > 200) ? [250, 0, 0] : WHITE);
+      }
+    }
+    device.setLights(lights);
+  }
+
+  /** Reaches the pad without opening the dialog, so the lights work right after switching MIDI on. */
+  async function connectForLights() {
+    if (!getLights() || device.info || busy) return;
+    await connect();
+    updateLights();
+  }
+
+  const pickedColor = () => [1, 3, 5].map((i) => Math.min(250, parseInt(ui.color.value.slice(i, i + 2), 16)));
+
+  /** Gives one pad, or all of them, the picked colour. */
+  function paint(only) {
+    const colors = Array.from({ length: PADS }, (_, pad) => (only === undefined || pad === only ? pickedColor() : null));
+    return run("Colouring…", () => device.setColors(preset(), bank(), colors),
+      only === undefined ? "All pads coloured" : `Hardware pad ${only + 1} coloured`);
+  }
+
   function describe(cell) {
     if (cell.control) return CONTROL_NAMES[cell.control];
-    if (playsApp(cell)) return `Pad ${cell.number - MIDI_BASE_NOTE + 1}`;
+    if (playsApp(cell)) return `Pad ${flipped(cell.number - MIDI_BASE_NOTE) + 1}`;
     return cell.type === 0 ? `Note ${cell.number}` : ["", "CC", "CC", "Prog", "Custom"][cell.type];
   }
 
@@ -53,19 +91,22 @@ export function createPadSetup({ getPads }) {
       button.style.setProperty("--hw", `rgb(${cell.rgb.join(" ")})`);
       button.querySelector(".hw-pad-role").textContent = describe(cell);
       button.disabled = !writable || !visible;
-      button.setAttribute("aria-label", `Flash hardware pad ${pad + 1}, ${describe(cell)}`);
+      button.setAttribute("aria-label", `${ui.click.value === "paint" ? "Colour" : "Flash"} hardware pad ${pad + 1}, ${describe(cell)}`);
     });
     const playable = list.filter(playsApp).length;
     const controls = list.filter((cell) => cell.control).length;
     ui.summary.textContent = [
       `${playable} of ${PADS} pads play yt-mpc.`,
       controls ? `Setup will replace ${plural(controls, "control button")} in this preset.` : "",
-      visible ? "Click a pad to flash it on the hardware." : "The pad is showing a different bank.",
+      visible ? (ui.click.value === "paint" ? "Click a pad to give it the picked colour." : "Click a pad to flash it on the hardware.") : "The pad is showing a different bank.",
     ].filter(Boolean).join(" ");
 
     ui.show.hidden = visible;
     ui.show.disabled = !writable;
     ui.setup.disabled = !writable;
+    ui.fill.disabled = !writable;
+    ui.color.disabled = !writable;
+    ui.click.disabled = !writable;
     ui.colors.disabled = !writable || !playable;
     ui.revert.disabled = !writable || !device.changed;
     ui.restore.disabled = !writable;
@@ -111,7 +152,7 @@ export function createPadSetup({ getPads }) {
   }
 
   const setup = () => run("Setting up the bank…", () => {
-    const notes = Array.from({ length: PADS }, (_, pad) => MIDI_BASE_NOTE + screenPadFor(pad, ui.layout.value));
+    const notes = Array.from({ length: PADS }, (_, pad) => MIDI_BASE_NOTE + flipped(screenPadFor(pad, ui.layout.value)));
     return device.setupBank(preset(), bank(), notes, notes.map(colorForNote));
   }, "Ready to play. Turn on MIDI in yt-mpc if it is off.");
 
@@ -172,9 +213,9 @@ export function createPadSetup({ getPads }) {
         const role = document.createElement("span");
         role.className = "hw-pad-role";
         button.append(role);
-        button.addEventListener("click", () => run(
+        button.addEventListener("click", () => (ui.click.value === "paint" ? paint(pad) : run(
           `Flashing pad ${pad + 1}…`, () => device.flash(preset(), bank(), pad), `Pad ${pad + 1} flashed`,
-        ));
+        )));
         ui.grid.append(button);
         ui.pads[pad] = button;
       }
@@ -183,7 +224,7 @@ export function createPadSetup({ getPads }) {
 
   function bindEvents() {
     for (const id of ["dialog", "close", "status", "connect", "body", "grid", "summary", "preset", "bank", "layout",
-      "show", "setup", "colors", "revert", "refresh", "backup", "restore", "file", "save", "unsaved"]) ui[id] = $(id);
+      "show", "setup", "colors", "revert", "refresh", "backup", "restore", "file", "save", "unsaved", "flip", "lights", "click", "color", "fill"]) ui[id] = $(id);
     device = createPadDevice({
       onDisconnect: () => {
         say("The pad was disconnected", true);
@@ -201,6 +242,26 @@ export function createPadSetup({ getPads }) {
     });
     ui.close.addEventListener("click", () => ui.dialog.close());
     // Keep typing in the dialog from firing the app's keyboard pads.
+    ui.lights.checked = getLights();
+    ui.lights.addEventListener("change", () => {
+      setLights(ui.lights.checked);
+      say(ui.lights.checked ? "Pads light up while they play. MIDI has to be on in yt-mpc" : "Live lights off");
+      updateLights();
+    });
+    ui.click.addEventListener("change", render);
+    ui.color.addEventListener("input", () => {
+      if (ui.click.value === "paint") return;
+      ui.click.value = "paint";
+      render();
+    });
+    ui.fill.addEventListener("click", () => paint());
+    window.addEventListener("pagehide", () => device.dropLights());
+    ui.flip.checked = getFlip();
+    ui.flip.addEventListener("change", () => {
+      setFlip(ui.flip.checked);
+      say(ui.flip.checked ? "Rows flipped: the bottom row plays the bottom row on screen" : "Rows not flipped");
+      if (device.info) render();
+    });
     ui.dialog.addEventListener("keydown", (event) => event.stopPropagation());
     ui.connect.addEventListener("click", connect);
     ui.preset.addEventListener("change", () => {
@@ -225,5 +286,5 @@ export function createPadSetup({ getPads }) {
     ui.save.addEventListener("click", save);
   }
 
-  return { bindEvents };
+  return { bindEvents, updateLights, connectForLights };
 }

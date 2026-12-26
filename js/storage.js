@@ -4,6 +4,8 @@ import { sanitizeCuts } from "./cuts-core.js";
 
 const THEME_KEY = "yt-mpc:theme";
 const MOBILE_NOTICE_KEY = "yt-mpc:mobile-notice-dismissed";
+const PAD_FLIP_KEY = "yt-mpc:smc-pad-flip";
+const PAD_LIGHTS_KEY = "yt-mpc:smc-pad-lights";
 const LOCKED_PADS_KEY = "yt-mpc:pads:locked";
 
 function padsKey(videoId) {
@@ -44,6 +46,23 @@ function loadMobileNoticeDismissed() {
 
 function saveMobileNoticeDismissed() {
   write(MOBILE_NOTICE_KEY, "1");
+}
+
+/** Whether the SMC-PAD's rows are turned around to match the screen. */
+function loadPadFlip() {
+  return read(PAD_FLIP_KEY) === "1";
+}
+
+function savePadFlip(on) {
+  write(PAD_FLIP_KEY, on ? "1" : "0");
+}
+
+function loadPadLights() {
+  return read(PAD_LIGHTS_KEY) === "1";
+}
+
+function savePadLights(on) {
+  write(PAD_LIGHTS_KEY, on ? "1" : "0");
 }
 
 function savePads(videoId, pads) {
@@ -147,6 +166,10 @@ function clearLegacyMultiKeys() {
 }
 
 export {
+  loadPadFlip,
+  savePadFlip,
+  loadPadLights,
+  savePadLights,
   clearLegacyMultiKeys,
   loadCuts,
   loadLockedOverlay,
