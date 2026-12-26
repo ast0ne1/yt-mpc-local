@@ -10,6 +10,8 @@ This project started from the public YPC client and has grown into a self-contai
 - **Pad Lock** — lock a pad to the current track so it survives playlist changes, Load, Randomize, and Reset. Locked pads play their bound video and work in the sequencer for cross-track kits.
 - **Pad setup** — configure an M-VAVE SMC-PAD Pocket from the app: matching notes and LED colours, backup, and restore.
 - **Record an input** — record an M-VAVE FM-1 (or any audio input) and chop it onto the pads, mixed with YouTube pads if you like.
+- **Chop** — mark your own cuts while you watch, trim them with start and end handles, and put them on pads.
+- **Loop** — a pad can repeat until you hit it again.
 - **Sample skin** — third theme alongside Live and 2000XL.
 - **Background title enricher** — playlist track titles fill in without visiting every song (cue-only scout player; no API key).
 - **Local-only** — analytics disabled; state stays in the browser’s `localStorage`.
@@ -40,6 +42,22 @@ Open [http://localhost:4173](http://localhost:4173).
 - Share links carry locked pads; export/import do too. Share/import replaces the kit wholesale.
 - Pad banks are stored per video ID; locked pads use a global overlay so they survive reload.
 - Hard-refresh (`Ctrl+Shift+R`) after updates so fonts and CSS reload.
+
+## Chopping by hand
+
+Click **Chop** next to **Loop**. The controls under the video change to the chop panel.
+
+1. Press **Space** to play the video. Press **M** to start a cut and **N** to end it. If you press M again first, that ends the cut before it. Slow the video down if it's hard to hit.
+2. Drag the two handles to trim. Letting go plays the part you moved. The arrow keys move the last handle you used by 10 ms, or 100 ms with Shift. **B** plays the whole cut.
+3. Press **Put on a pad**, then hit the pad you want, by mouse, keyboard or MIDI. **Fill pads** puts all your cuts on the free pads in order.
+
+- Hit any pad to trim that one, including the auto-filled ones and recordings. Recordings show their waveform; YouTube's sound can't be read, so its cuts don't have one.
+- **Random** leaves your own cuts alone. **Reset** clears them. **Undo** goes one step back, but doesn't cover trims to recordings.
+- Cuts that aren't on a pad yet are saved in this browser, but share links and exports only include the pads.
+
+## Looping a pad
+
+Select a pad and press **Loop**. Hit the pad to start it, and again to stop it. Recordings loop without a gap. YouTube pads can have a short gap, because the player has to jump back. The sequencer plays looping pads once per step.
 
 ## SMC-PAD Pocket
 

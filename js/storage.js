@@ -1,5 +1,6 @@
 import { sanitizePads, VIDEO_ID_RE } from "./utils.js";
 import { sanitizeSequence } from "./sequencer.js";
+import { sanitizeCuts } from "./cuts-core.js";
 
 const THEME_KEY = "yt-mpc:theme";
 const MOBILE_NOTICE_KEY = "yt-mpc:mobile-notice-dismissed";
@@ -71,6 +72,19 @@ function loadSequence(videoId) {
   }
 }
 
+/** Cuts that aren't on a pad yet, per video. */
+function saveCuts(videoId, cuts) {
+  if (videoId) write(`yt-mpc:cuts:${videoId}`, JSON.stringify(cuts.map(({ start, length, loop }) => ({ start, length, loop }))));
+}
+
+function loadCuts(videoId) {
+  try {
+    return sanitizeCuts(JSON.parse(read(`yt-mpc:cuts:${videoId}`)));
+  } catch {
+    return [];
+  }
+}
+
 /** Persist only locked pads (sparse list) so they survive track switches + reload. */
 function saveLockedOverlay(pads) {
   if (!Array.isArray(pads)) return;
@@ -82,6 +96,8 @@ function saveLockedOverlay(pads) {
         label: pad.label,
         timestamp: pad.timestamp,
         slice: pad.slice,
+        length: pad.length ?? null,
+        loop: Boolean(pad.loop),
         rate: pad.rate,
         colorIndex: pad.colorIndex,
         videoId: pad.videoId,
@@ -132,11 +148,13 @@ function clearLegacyMultiKeys() {
 
 export {
   clearLegacyMultiKeys,
+  loadCuts,
   loadLockedOverlay,
   loadMobileNoticeDismissed,
   loadSavedPads,
   loadSequence,
   loadTheme,
+  saveCuts,
   saveLockedOverlay,
   saveMobileNoticeDismissed,
   savePads,

@@ -29,6 +29,7 @@ function decodeJson(e) {
  * Compact share payload.
  * Unlocked: [timestamp, slice, rate, label]
  * Locked:   [timestamp, slice, rate, label, videoId, trackTitle?]
+ * A pad with its own cut length or a loop goes on: [..., videoId or "", trackTitle or "", length or null, loop?]
  */
 function encodeSharePayload(e) {
   const t = e.map((r) => {
@@ -36,6 +37,11 @@ function encodeSharePayload(e) {
     if (r.locked && typeof r.videoId === "string" && VIDEO_ID_RE.test(r.videoId)) {
       row.push(r.videoId);
       if (r.trackTitle) row.push(String(r.trackTitle).slice(0, 80));
+    }
+    if (r.length || r.loop) {
+      while (row.length < 6) row.push("");
+      row.push(r.length ?? null);
+      if (r.loop) row.push(1);
     }
     return row;
   });
@@ -49,11 +55,13 @@ function decodeSharePayload(e) {
       ? sanitizePads(
           t.map((r) => {
             if (!Array.isArray(r)) return {};
-            const [n, o, a, c, videoId, trackTitle] = r;
+            const [n, o, a, c, videoId, trackTitle, length, loop] = r;
             const locked = typeof videoId === "string" && VIDEO_ID_RE.test(videoId);
             return {
               timestamp: n,
               slice: o,
+              length,
+              loop,
               rate: a,
               label: c,
               videoId: locked ? videoId : "",

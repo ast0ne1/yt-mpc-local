@@ -83,16 +83,18 @@ function createSampler({ onChange, onActive, onError }) {
     voice.source.stop(now + FADE_SEC);
   }
 
-  function play(index, velocity = 1, { rate = 1, slice = null } = {}) {
-    const pad = pads[index];
-    const take = pad && takes.get(pad.takeId);
+  function play(index, velocity = 1, { rate = 1, slice = null, from = null, to = null, loop = false } = {}) {
+    const own = pads[index];
+    const take = own && takes.get(own.takeId);
     if (!take) return false;
+    // Trimming listens to just a part of the pad.
+    const pad = { start: from ?? own.start, end: to ?? own.end };
     const audio = context();
     wake();
     const now = audio.currentTime;
     for (const v of voices) {
-      // Hits that land together (two sequencer rows) both sound; older ones are cut.
-      if (v.index === index || (choke && now - v.startedAt > TOGETHER_SEC)) release(v, now);
+      // Hits that land together (two sequencer rows) both sound; older ones are cut. Loops keep going.
+      if (v.index === index || (choke && !v.loop && now - v.startedAt > TOGETHER_SEC)) release(v, now);
     }
 
     const seconds = playSeconds(pad, rate, slice);
@@ -103,13 +105,19 @@ function createSampler({ onChange, onActive, onError }) {
     const gain = audio.createGain();
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(level, now + Math.min(0.001, seconds / 4));
-    gain.gain.setValueAtTime(level, now + Math.max(seconds - FADE_SEC, seconds / 2));
-    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    if (loop) {
+      source.loop = true;
+      source.loopStart = pad.start;
+      source.loopEnd = pad.start + seconds * rate;
+    } else {
+      gain.gain.setValueAtTime(level, now + Math.max(seconds - FADE_SEC, seconds / 2));
+      gain.gain.linearRampToValueAtTime(0, now + seconds);
+    }
     source.connect(gain).connect(audio.destination);
     source.start(now, pad.start);
-    source.stop(now + seconds);
+    if (!loop) source.stop(now + seconds);
 
-    const voice = { index, source, gain, level, startedAt: now };
+    const voice = { index, source, gain, level, startedAt: now, loop, rate, slice };
     voices.add(voice);
     source.onended = () => {
       voices.delete(voice);
@@ -118,6 +126,27 @@ function createSampler({ onChange, onActive, onError }) {
     };
     onActive();
     return true;
+  }
+
+  /** Stops a looping pad. Returns true if it was looping. */
+  function stopLoop(index) {
+    let stopped = false;
+    for (const v of voices) {
+      if (v.index !== index || !v.loop || v.released) continue;
+      release(v, context().currentTime);
+      stopped = true;
+    }
+    return stopped;
+  }
+
+  /** A loop follows its pad while it's being trimmed. */
+  function retrimLoops(index) {
+    const pad = pads[index];
+    for (const v of voices) {
+      if (v.index !== index || !v.loop || !pad) continue;
+      v.source.loopStart = pad.start;
+      v.source.loopEnd = pad.start + playSeconds(pad, v.rate, v.slice) * v.rate;
+    }
   }
 
   // ---- Recording ----
@@ -240,10 +269,20 @@ function createSampler({ onChange, onActive, onError }) {
     if (!pad) return;
     const next = clampChop({ ...pad, [edge]: seconds }, takes.get(pad.takeId).buffer.duration, edge);
     pads[index] = { ...pad, ...next };
+    retrimLoops(index);
+    changed();
+  }
+
+  function setRange(index, start, end) {
+    const pad = pads[index];
+    if (!pad) return;
+    pads[index] = { ...pad, ...clampChop({ start, end }, takes.get(pad.takeId).buffer.duration) };
+    retrimLoops(index);
     changed();
   }
 
   function clear(index = null) {
+    pads.forEach((_, i) => { if (index === null || index === i) stopLoop(i); });
     if (index === null) pads.fill(null);
     else pads[index] = null;
     changed();
@@ -254,6 +293,7 @@ function createSampler({ onChange, onActive, onError }) {
     flush,
     wake,
     play,
+    stopLoop,
     listInputs,
     openInput,
     closeInput,
@@ -261,6 +301,7 @@ function createSampler({ onChange, onActive, onError }) {
     stopRecording,
     chop,
     moveEdge,
+    setRange,
     clear,
     setChoke: (on) => {
       choke = on;

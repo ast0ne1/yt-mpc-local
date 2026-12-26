@@ -40,6 +40,7 @@
     <link rel="stylesheet" href="./styles-sample.css" />
     <link rel="stylesheet" href="./styles-pad-setup.css" />
     <link rel="stylesheet" href="./styles-sampler.css" />
+    <link rel="stylesheet" href="./styles-cuts.css" />
   </head>
   <body>
     <noscript>YPC is an interactive instrument and needs JavaScript to run.</noscript>
@@ -102,9 +103,13 @@
                   <h1 id="editor-pad-title">Pad 1</h1>
                   <div id="pad-track-label" class="pad-track-label" hidden></div>
                 </div>
+                <div class="editor-actions">
+                <button id="cuts-btn" type="button" aria-pressed="false" title="Mark your own cuts while you watch, trim them and put them on pads">Chop</button>
+                <button id="pad-loop-btn" type="button" aria-pressed="false" title="Repeat this pad until you hit it again">Loop</button>
                 <button id="pad-lock-btn" type="button" aria-pressed="false" title="Lock this pad to the current track so it survives playlist changes">
                   Lock
                 </button>
+                </div>
               </div>
 
               <div class="control-grid">
@@ -149,6 +154,7 @@
                       <label class="field-label" for="pad-slice-select">Pad slice</label>
                       <select id="pad-slice-select">
                         <option value="global">Global</option>
+                        <option value="cut" hidden>Own cut</option>
                         <option value="0">Off</option>
                         <option value="1">0.1s</option>
                         <option value="2">0.2s</option>
@@ -211,6 +217,68 @@
               <button id="seq-clear-btn" type="button">Clear</button>
             </div>
             <div id="seq-grid" class="seq-grid"></div>
+          </section>
+
+          <section id="cuts-panel" class="cuts-panel" aria-label="Chop" hidden>
+            <div class="cuts-row">
+              <button id="cuts-play" type="button" title="Play or pause the video (Space)">Play</button>
+              <button type="button" data-skip="-5">-5s</button>
+              <button type="button" data-skip="-1">-1s</button>
+              <span id="cuts-time" class="cuts-time">00:00.000</span>
+              <button type="button" data-skip="1">+1s</button>
+              <button type="button" data-skip="5">+5s</button>
+              <select id="cuts-speed" aria-label="Watching speed" title="Watching speed">
+                <option value="1" selected>1x</option>
+                <option value="0.75">0.75x</option>
+                <option value="0.5">0.5x</option>
+                <option value="0.25">0.25x</option>
+              </select>
+              <button id="cuts-close" class="cuts-push" type="button">Close</button>
+            </div>
+            <div id="cuts-overview" class="cuts-overview" title="The whole video. Click to jump.">
+              <div id="cuts-overview-marks" class="cuts-marks"></div>
+              <span id="cuts-overview-head" class="cuts-head"></span>
+            </div>
+            <div class="cuts-row">
+              <button id="cuts-mark" type="button">Start a cut here<kbd>M</kbd></button>
+              <button id="cuts-end" type="button">End it here<kbd>N</kbd></button>
+            </div>
+            <div class="cuts-row">
+              <strong id="cuts-name" class="cuts-name"></strong>
+              <span id="cuts-info" class="cuts-info"></span>
+              <button class="cuts-push" type="button" data-trim data-zoom="2" aria-label="Zoom out" title="Zoom out">−</button>
+              <button type="button" data-trim data-zoom="0.5" aria-label="Zoom in" title="Zoom in">+</button>
+            </div>
+            <div id="cuts-strip" class="cuts-strip">
+              <canvas id="cuts-wave" class="cuts-wave" hidden></canvas>
+              <div id="cuts-strip-marks" class="cuts-marks"></div>
+              <span id="cuts-strip-head" class="cuts-head"></span>
+              <button id="cuts-handle-start" class="cuts-handle" type="button" role="slider" aria-label="Start of the cut" title="Drag to move the start"></button>
+              <button id="cuts-handle-end" class="cuts-handle" type="button" role="slider" aria-label="End of the cut" title="Drag to move the end"></button>
+            </div>
+            <div class="cuts-row">
+              <button id="cuts-audition" type="button">Play it<kbd>B</kbd></button>
+              <label class="cuts-loop" title="Repeat it until you hit the pad again"><input id="cuts-loop" type="checkbox" /> Loop</label>
+              <span class="cuts-nudges cuts-push">Start
+                <button type="button" data-trim data-cut-edge="start" data-by="-0.1">-0.1</button>
+                <button type="button" data-trim data-cut-edge="start" data-by="-0.01">-0.01</button>
+                <button type="button" data-trim data-cut-edge="start" data-by="0.01">+0.01</button>
+                <button type="button" data-trim data-cut-edge="start" data-by="0.1">+0.1</button>
+              </span>
+              <span class="cuts-nudges">End
+                <button type="button" data-trim data-cut-edge="end" data-by="-0.1">-0.1</button>
+                <button type="button" data-trim data-cut-edge="end" data-by="-0.01">-0.01</button>
+                <button type="button" data-trim data-cut-edge="end" data-by="0.01">+0.01</button>
+                <button type="button" data-trim data-cut-edge="end" data-by="0.1">+0.1</button>
+              </span>
+            </div>
+            <div class="cuts-row">
+              <span id="cuts-empty" class="cuts-empty">No cuts yet</span>
+              <div id="cuts-list" class="cuts-list"></div>
+              <button id="cuts-put" type="button" aria-pressed="false">Put on a pad</button>
+              <button id="cuts-fill" type="button" title="Put your cuts on the pads in order. Locked pads, recordings and pads with your own cuts are skipped.">Fill pads</button>
+              <button id="cuts-remove" type="button" title="Delete this cut (Delete)">Delete</button>
+            </div>
           </section>
 
           <section class="timeline-panel" aria-label="Timeline editor">

@@ -1,0 +1,45 @@
+.editor-actions{display:flex;gap:6px}
+#cuts-btn,#pad-loop-btn{min-width:4.2rem;padding:0 10px;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase}
+.cuts-panel{container-type:inline-size;display:grid;gap:8px;padding:10px 12px;border:1px solid var(--chassis-bezel-edge);border-radius:10px;background:var(--panel-bg);min-width:0}
+.cuts-panel[hidden],.cuts-panel [hidden]{display:none !important}
+body.cuts-visible :is(.control-zone,.timeline-panel){display:none}
+.cuts-panel button{min-height:30px;padding:0 9px;font-size:.76rem;white-space:nowrap}
+.cuts-panel button:disabled{opacity:.45;cursor:default}
+.cuts-panel button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+.cuts-panel select{width:auto;min-height:30px;padding:0 6px;font-size:.8rem}
+.cuts-row{display:flex;align-items:center;gap:6px;min-width:0}
+.cuts-push{margin-left:auto}
+.cuts-time{padding:5px 8px;border-radius:6px;background:var(--lcd-bg);color:var(--lcd-ink);font-family:var(--font-mono);font-size:.9rem;font-variant-numeric:tabular-nums}
+.cuts-panel :is(#cuts-mark,#cuts-end){flex:1 1 0;min-height:36px;font-size:.84rem}
+.cuts-panel kbd{margin-left:6px;padding:1px 5px;border:1px solid currentColor;border-radius:4px;font:600 .68rem var(--font-mono);opacity:.7}
+.cuts-overview,.cuts-strip{position:relative;overflow:hidden;border-radius:6px;background:#121416;cursor:pointer;touch-action:none;user-select:none}
+.cuts-overview{height:18px}
+.cuts-strip{height:58px}
+.cuts-wave{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cuts-marks{position:absolute;inset:0;pointer-events:none}
+.cuts-marks span{position:absolute;top:0;bottom:0}
+.cuts-region{min-width:2px;background:#ffb34755;border-inline:1px solid #ffb347aa}
+.cuts-region.is-selected{background:#ffb34799}
+.cuts-pad-mark{min-width:2px;background:#6fb7c4aa}
+.cuts-view{border:1px solid #fff;border-radius:3px}
+.cuts-tick{padding:3px 0 0 4px;border-left:1px solid #ffffff2e;color:#ffffff8c;font:500 .6rem var(--font-mono);pointer-events:none}
+.cuts-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ff4d3d;pointer-events:none}
+.cuts-panel .cuts-handle{position:absolute;top:0;bottom:0;width:18px;min-height:0;padding:0;border:0;border-radius:0;background:linear-gradient(#ffb347,#ffb347) center/4px 100% no-repeat !important;box-shadow:none !important;transform:translateX(-50%);cursor:ew-resize;touch-action:none}
+.cuts-panel .cuts-handle::after{content:"";position:absolute;left:4px;top:50%;width:10px;height:22px;border-radius:4px;background:#ffb347;transform:translateY(-50%)}
+.cuts-panel .cuts-handle.is-active{background-image:linear-gradient(#fff,#fff) !important}
+.cuts-panel .cuts-handle.is-active::after{background:#fff}
+.cuts-name{font-size:.86rem;white-space:nowrap}
+.cuts-info{overflow:hidden;color:var(--chassis-muted);font:500 .74rem var(--font-mono);text-overflow:ellipsis;white-space:nowrap}
+.cuts-nudges{display:flex;align-items:center;gap:3px;font-size:.76rem}
+.cuts-panel .cuts-nudges button{padding:0 6px;font-size:.7rem}
+.cuts-loop{display:flex;align-items:center;gap:5px;font-size:.78rem}
+.cuts-loop input{width:15px;height:15px;min-height:0;margin:0}
+.cuts-list{display:flex;flex:1 1 0;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.cuts-panel .cuts-chip{flex:0 0 auto;font-family:var(--font-mono);font-size:.7rem}
+.cuts-empty{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--chassis-muted);font-size:.78rem}
+#pad-loop-btn[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+body.cut-armed .pad{outline:2px dashed var(--accent);outline-offset:-4px}
+@container (max-width:560px){.cuts-panel .cuts-nudges :is([data-by="0.1"],[data-by="-0.1"]){display:none}}
+@container (max-width:460px){.cuts-panel .cuts-row button{padding:0 6px;font-size:.7rem}.cuts-row{gap:4px}.cuts-time{padding:5px;font-size:.78rem}}
+@media(max-height:800px){.cuts-panel{gap:5px;padding-block:8px}.cuts-strip{height:46px}}
+@media(max-width:640px){#cuts-btn{display:none}}

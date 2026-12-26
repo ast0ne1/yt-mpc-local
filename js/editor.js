@@ -98,7 +98,8 @@ function createPadEditor({ state, els, setStatus, savePads, updatePadContent, sn
     els.selectedTimeLabel.textContent = n;
     els.timestampInput.value = n;
     if (document.activeElement !== els.padNameInput) els.padNameInput.value = e.label;
-    els.padSliceSelect.value = e.slice === null ? "global" : String(SLICE_VALUES.indexOf(e.slice));
+    if (e.length) els.padSliceSelect.querySelector('[value="cut"]').textContent = `Cut ${e.length.toFixed(2)}s`;
+    els.padSliceSelect.value = e.length ? "cut" : e.slice === null ? "global" : String(SLICE_VALUES.indexOf(e.slice));
     els.padRateSelect.value = String(e.rate || 1);
     els.timeline.setAttribute("aria-valuenow", String(Math.floor(e.timestamp)));
     els.timestampJog.setAttribute("aria-valuenow", String(Math.floor(e.timestamp)));
@@ -110,6 +111,7 @@ function createPadEditor({ state, els, setStatus, savePads, updatePadContent, sn
       els.padTrackLabel.textContent = text;
     }
     syncLockButton(e);
+    els.padLoopBtn.setAttribute("aria-pressed", String(Boolean(e.loop)));
     updateTimeline();
   }
 
@@ -198,6 +200,7 @@ function createPadEditor({ state, els, setStatus, savePads, updatePadContent, sn
     els.padSliceSelect.addEventListener("change", () => {
       const e = els.padSliceSelect.value;
       const n = selected();
+      n.length = null;
       n.slice = e === "global" ? null : SLICE_VALUES[Number(e)];
       afterMutate();
       savePads();

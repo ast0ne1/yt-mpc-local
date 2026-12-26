@@ -19,6 +19,8 @@ import {
   saveLockedOverlay,
   loadLockedOverlay,
   clearLegacyMultiKeys,
+  loadCuts,
+  saveCuts,
 } from "./js/storage.js";
 import { createPool, POOL_SIZE, SCOUT_INDEX } from "./js/pool.js";
 import { createMidi, MIDI_BASE_NOTE } from "./js/midi.js";
@@ -33,6 +35,8 @@ import { createPlaylistUi } from "./js/playlist-ui.js";
 import { createPlaylistEnricher } from "./js/playlist-enrich.js";
 import { createSampler } from "./js/sampler.js";
 import { createSamplerUi } from "./js/sampler-ui.js";
+import { createCutsUi } from "./js/cuts-ui.js";
+import { padSeconds, sanitizeLength } from "./js/cuts-core.js";
 
 const THEMES = ["2000xl", "modern", "sample"];
 const DEFAULT_VIDEO = "UYIAfiVGluk";
@@ -45,9 +49,13 @@ const PLAYLIST_POLL_MAX = 40;
 const state = {
   playerReady: false,
   videoId: "",
+  // The video whose pads and cuts are on screen.
+  loadedVideoId: "",
   duration: 0,
   selectedPad: 0,
   pads: createDefaultPads(),
+  // Hand-made cuts for this video that aren't on a pad yet.
+  cuts: [],
   apiFailed: false,
   apiTimeout: null,
   durationPollTimer: null,
@@ -75,6 +83,7 @@ let seqUi = null;
 let kitIo = null;
 let playlistUi = null;
 let playlistEnricher = null;
+let cutsUi = null;
 
 const pool = createPool({
   playbackQuality: PLAYBACK_QUALITY,
@@ -188,6 +197,21 @@ function boot() {
     },
   });
   samplerUi.bindEvents();
+  cutsUi = createCutsUi({
+    state,
+    pool,
+    setStatus,
+    snapshotForUndo,
+    savePads: scheduleSavePads,
+    setPadLoop,
+    refreshPads: () => {
+      updatePadContent();
+      padEditor.update();
+    },
+    sampler,
+    globalSlice: globalSliceSeconds,
+  });
+  cutsUi.bindEvents();
   sampler.restore().catch(() => setStatus("Couldn't load your recordings from this browser"));
   updateSliceReadout();
   waitForYouTubeApi();
@@ -255,6 +279,7 @@ function cacheElements() {
     importBtn: document.querySelector("#import-btn"),
     importFile: document.querySelector("#import-file"),
     midiBtn: document.querySelector("#midi-btn"),
+    padLoopBtn: document.querySelector("#pad-loop-btn"),
     padLockBtn: document.querySelector("#pad-lock-btn"),
     seqBtn: document.querySelector("#seq-btn"),
     seqPanel: document.querySelector("#seq-panel"),
@@ -354,6 +379,7 @@ function bindGlobalEvents() {
   els.undoBtn.addEventListener("click", undoPads);
   els.midiBtn.addEventListener("click", toggleMidi);
   els.padLockBtn?.addEventListener("click", togglePadLock);
+  els.padLoopBtn.addEventListener("click", () => setPadLoop(state.selectedPad, !state.pads[state.selectedPad].loop));
   els.sliceLength.addEventListener("input", updateSliceReadout);
   document.addEventListener("keydown", onKeyDown);
   window.addEventListener("pagehide", flushSavePads);
@@ -528,6 +554,9 @@ function beginVideoLoad(videoId, { keepPlaylist = false } = {}) {
   state.videoId = videoId;
   state.duration = 0;
   state.durationPollTries = 0;
+  state.cuts = [];
+  state.loadedVideoId = "";
+  cutsUi?.reload();
   clearTimeout(state.durationPollTimer);
   els.durationStatus.textContent = "--:--";
 
@@ -589,6 +618,7 @@ function onPlayerStateChange(index, event) {
     playlistEnricher?.onScoutState(event.data);
     return;
   }
+  if (index === 0) cutsUi?.onPlayerState(event.data);
   if (event.data === YT.PlayerState.PLAYING) armSliceAfterPlay(pool.entries[index]);
   if (index === 0 && (event.data === YT.PlayerState.PLAYING || event.data === YT.PlayerState.CUED)) {
     clearPlayerError();
@@ -657,6 +687,13 @@ function onDurationAvailable() {
   els.durationStatus.textContent = formatTimestamp(duration, false);
   els.timeline.setAttribute("aria-valuemax", String(Math.floor(duration)));
 
+  // YouTube corrects the length a little once a video plays. That's not a new video, so the pads stay.
+  if (state.loadedVideoId === state.videoId) {
+    enrichCurrentPlaylistItem();
+    return;
+  }
+  state.loadedVideoId = state.videoId;
+
   const shared = state.pendingVideoId === state.videoId;
   const pendingPads = shared ? state.pendingPads : null;
   const pendingSequence = shared ? state.pendingSequence : null;
@@ -680,8 +717,10 @@ function onDurationAvailable() {
     applyClassicLoadPads();
   }
 
+  state.cuts = loadCuts(state.videoId);
   renderPads();
   padEditor.update();
+  cutsUi.reload();
 
   if (pendingSequence) {
     saveSequence(state.videoId, pendingSequence);
@@ -698,6 +737,7 @@ function onDurationAvailable() {
 
 function padsBankUsable(pads) {
   if (!Array.isArray(pads) || pads.length !== PAD_COUNT) return false;
+  if (pads.some((pad) => pad.length)) return true;
   // Earlier Multi bugs saved banks with only Pad 1 set. The original site
   // randomizes whenever there is no complete save — require a real kit.
   const withTime = pads.filter((pad) => pad.timestamp > 0).length;
@@ -729,6 +769,8 @@ function restoreLockedOverlayIntoState() {
       label: row.label || base.label,
       timestamp: Number(row.timestamp) || 0,
       slice: row.slice ?? null,
+      length: sanitizeLength(row.length),
+      loop: Boolean(row.loop),
       rate: row.rate || 1,
       colorIndex: row.colorIndex ?? base.colorIndex,
       videoId: row.videoId,
@@ -771,7 +813,8 @@ function randomizePads(snapshot) {
 
   let touched = 0;
   state.pads = state.pads.map((pad, index) => {
-    if (pad.locked) return pad;
+    // Random only refills the pads you haven't cut yourself.
+    if (pad.locked || pad.length) return pad;
     touched += 1;
     return {
       ...pad,
@@ -787,9 +830,9 @@ function randomizePads(snapshot) {
   padEditor.update();
   setStatus(
     touched === 0
-      ? "All pads are locked — unlock a pad to randomize it"
+      ? "Every pad is locked or your own cut, so nothing was randomized"
       : touched < PAD_COUNT
-        ? `Randomized ${touched} unlocked pads`
+        ? `Randomized ${touched} pads, kept your cuts and locks`
         : "Pads randomized",
   );
 }
@@ -813,21 +856,33 @@ function resetPads() {
   scheduleSavePads();
   renderPads();
   padEditor.update();
+  cutsUi.reload();
+  cutsUi.reload();
 }
 
 function snapshotForUndo() {
-  state.undoSnapshot = state.pads.map((pad) => ({ ...pad }));
+  state.undoSnapshot = {
+    videoId: state.videoId,
+    pads: state.pads.map((pad) => ({ ...pad })),
+    cuts: state.cuts.map((cut) => ({ ...cut, open: false })),
+  };
   els.undoBtn.disabled = false;
 }
 
 function undoPads() {
   if (!state.undoSnapshot) return;
-  state.pads = state.undoSnapshot;
+  const { videoId, pads, cuts } = state.undoSnapshot;
+  state.pads = pads;
+  if (videoId === state.videoId) {
+    state.cuts = cuts;
+    saveCuts(videoId, cuts);
+  }
   state.undoSnapshot = null;
   els.undoBtn.disabled = true;
   scheduleSavePads();
   renderPads();
   padEditor.update();
+  cutsUi.reload();
   setStatus("Undone");
 }
 
@@ -896,6 +951,9 @@ function updatePadContent() {
         row.trackEl.textContent = pad.trackTitle
           ? pad.trackTitle.slice(0, 10)
           : pad.videoId.slice(-4);
+      } else if (pad.length) {
+        row.trackEl.hidden = false;
+        row.trackEl.textContent = `${pad.length.toFixed(1)}s cut`;
       } else {
         row.trackEl.hidden = true;
         row.trackEl.textContent = "";
@@ -907,6 +965,12 @@ function updatePadContent() {
         chop ? ", recording" : pad.locked ? `, locked ${pad.trackTitle || pad.videoId}` : ""
       }`,
     );
+  });
+  state.pads.forEach((pad, index) => {
+    const trackEl = els.padButtons[index]?.trackEl;
+    if (!pad.loop || !trackEl) return;
+    trackEl.textContent = `${trackEl.hidden ? "" : `${trackEl.textContent} `}⟳`;
+    trackEl.hidden = false;
   });
   seqUi?.syncPadLabels(state.pads);
 }
@@ -931,6 +995,7 @@ function selectPad(index) {
   padEditor.update();
   refreshPadActive();
   syncSampleChrome();
+  cutsUi?.padSelected(index);
 }
 
 function onSamplerChange() {
@@ -942,6 +1007,7 @@ function onSamplerChange() {
 function syncSampleChrome() {
   document.body.classList.toggle("sample-pad-selected", sampler.has(state.selectedPad));
   samplerUi?.sync();
+  cutsUi?.render();
 }
 
 function isPadActive(index) {
@@ -950,9 +1016,16 @@ function isPadActive(index) {
 
 function triggerPad(index, velocity = 1, { fromSequencer = false } = {}) {
   const pad = state.pads[index];
+  if (!fromSequencer && cutsUi?.takePad(index)) return;
+  // The sequencer repeats by itself, so it plays looping pads once.
+  const loop = Boolean(pad.loop) && !fromSequencer;
+  if (loop && stopPadLoop(index)) {
+    setStatus(`${pad.label} loop stopped`);
+    return;
+  }
   if (sampler.has(index)) {
     if (!fromSequencer) seqUi.recordHit(index);
-    sampler.play(index, velocity, { rate: pad.rate || 1, slice: pad.slice });
+    sampler.play(index, velocity, { rate: pad.rate || 1, slice: pad.slice, loop });
     if (!fromSequencer) setStatus(`${pad.label} fired (recording)`);
     return;
   }
@@ -995,7 +1068,9 @@ function triggerPad(index, velocity = 1, { fromSequencer = false } = {}) {
   }
   trackOnce("pad-played");
 
-  const slice = pad.slice ?? globalSliceSeconds();
+  const slice = padSeconds(pad, globalSliceSeconds());
+  slot.loop = loop && slice > 0;
+  if (loop && !slot.loop) setStatus(`${pad.label} needs an end to loop. Set a slice length or cut it under Chop`);
   if (slice > 0) {
     const ms = slice * 1000;
     if (switchedVideo) {
@@ -1004,10 +1079,7 @@ function triggerPad(index, velocity = 1, { fromSequencer = false } = {}) {
     } else {
       // Seek while already playing may not re-fire PLAYING; start the slice now.
       slot.pendingSliceMs = null;
-      slot.sliceTimer = setTimeout(() => {
-        slot.player.pauseVideo();
-        pool.clearSlotActive(slot);
-      }, ms);
+      slot.sliceTimer = setTimeout(() => endSlice(slot), ms);
     }
   } else {
     slot.pendingSliceMs = null;
@@ -1023,10 +1095,42 @@ function armSliceAfterPlay(slot) {
   const ms = slot.pendingSliceMs;
   slot.pendingSliceMs = null;
   clearTimeout(slot.sliceTimer);
-  slot.sliceTimer = setTimeout(() => {
+  slot.sliceTimer = setTimeout(() => endSlice(slot), ms);
+}
+
+/** The end of a pad: a looping one jumps back to its start, read afresh so trims are heard at once. */
+function endSlice(slot) {
+  const pad = state.pads[slot.activePad];
+  const seconds = pad ? padSeconds(pad, globalSliceSeconds()) : 0;
+  if (slot.loop && pad?.loop && seconds > 0) {
+    slot.player.seekTo(pad.timestamp, true);
+    slot.lastUsedAt = performance.now();
+    slot.sliceTimer = setTimeout(() => endSlice(slot), seconds * 1000);
+    return;
+  }
+  slot.player.pauseVideo();
+  pool.clearSlotActive(slot);
+}
+
+/** Stops a pad that's looping. Returns true if it was. */
+function stopPadLoop(index) {
+  const slots = pool.entries.filter((slot) => slot?.loop && slot.activePad === index);
+  slots.forEach((slot) => {
     slot.player.pauseVideo();
     pool.clearSlotActive(slot);
-  }, ms);
+  });
+  return sampler.stopLoop(index) || slots.length > 0;
+}
+
+function setPadLoop(index, on) {
+  const pad = state.pads[index];
+  pad.loop = on;
+  if (!on) stopPadLoop(index);
+  scheduleSavePads();
+  updatePadContent();
+  padEditor.update();
+  cutsUi.render();
+  setStatus(on ? `${pad.label} loops until you hit it again` : `${pad.label} plays once`);
 }
 
 function onKeyDown(event) {
@@ -1034,6 +1138,7 @@ function onKeyDown(event) {
   const tag = event.target?.tagName;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
 
+  if (cutsUi.onKey(event)) return;
   const key = event.key.toLowerCase();
   const pad = KEY_BINDINGS.indexOf(key);
   if (pad >= 0) {

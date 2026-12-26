@@ -4,6 +4,7 @@ const BUSY_MS = 300;
 
 function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange, onError, onSlotCleared }) {
   const entries = [];
+  let reserved = false;
 
   function initAll() {
     for (let e = 0; e < POOL_SIZE; e += 1) initSlot(e);
@@ -22,6 +23,7 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
       failed: false,
       activePad: null,
       pendingSliceMs: null,
+      loop: false,
       sliceTimer: null,
       flashTimer: null,
       lastUsedAt: 0,
@@ -62,7 +64,7 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
   }
 
   function padEntries() {
-    return entries.filter((l) => l?.ready && !l.failed && isPadSlot(l));
+    return entries.filter((l) => l?.ready && !l.failed && isPadSlot(l) && !(reserved && l.index === 0));
   }
 
   function pickSlot() {
@@ -93,6 +95,7 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
     e.sliceTimer = null;
     e.flashTimer = null;
     e.pendingSliceMs = null;
+    e.loop = false;
     e.activePad = null;
     onSlotCleared();
   }
@@ -111,6 +114,15 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
       if (e.index === SCOUT_INDEX) return;
       pauseSlot(e);
     });
+  }
+
+  /** Keep pads off the on-screen player, so it can be watched while they play. */
+  function setReserved(on) {
+    reserved = on;
+  }
+
+  function pausePrimary() {
+    if (entries[0]) pauseSlot(entries[0]);
   }
 
   function pauseSecondaries() {
@@ -198,6 +210,8 @@ function createPool({ playbackQuality, getVideoId, onPrimaryReady, onStateChange
     pickSlotForVideo,
     clearSlotActive,
     clearAll,
+    setReserved,
+    pausePrimary,
     pauseSecondaries,
     resetFailures,
     cueSlot,

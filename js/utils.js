@@ -1,3 +1,5 @@
+import { sanitizeLength } from "./cuts-core.js";
+
 const KEY_BINDINGS = ["1", "2", "3", "4", "q", "w", "e", "r", "a", "s", "d", "f", "z", "x", "c", "v"];
 const PAD_COUNT = 16;
 const SLICE_VALUES = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -15,6 +17,8 @@ function createDefaultPads() {
     keyBinding: KEY_BINDINGS[e],
     colorIndex: e % 4,
     slice: null,
+    length: null,
+    loop: false,
     rate: 1,
     videoId: "",
     trackTitle: "",
@@ -38,6 +42,8 @@ function sanitizePads(r) {
       label: typeof t.label === "string" && t.label.trim() ? t.label.trim().slice(0, MAX_LABEL_LENGTH) : e[s].label,
       timestamp: Number.isFinite(i) && i >= 0 ? i : 0,
       slice: a !== null && SLICE_VALUES.includes(a) ? a : null,
+      length: sanitizeLength(t.length),
+      loop: Boolean(t.loop),
       rate: RATE_VALUES.includes(o) ? o : 1,
       videoId: locked ? vid : "",
       trackTitle: locked && title ? title.slice(0, 80) : "",
